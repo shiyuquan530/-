@@ -1,0 +1,1304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>五年级图形运动学习站</title>
+  <style>
+    :root {
+      --bg1: #f4fbff;
+      --bg2: #eaf4ff;
+      --ink: #1a2a3a;
+      --brand: #1f7a8c;
+      --accent: #ffb703;
+      --ok: #2a9d8f;
+      --danger: #d1495b;
+      --cell: 64px;
+      --board-size: calc(var(--cell) * 4);
+      --font: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 10%, #ffffff 0%, #f6fbff 40%, transparent 60%),
+        radial-gradient(circle at 90% 90%, #d7ecff 0%, transparent 40%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+      padding: 16px;
+    }
+
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(26, 42, 58, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(31, 122, 140, 0.12);
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: linear-gradient(90deg, #e3f6fb, #fef5df);
+      border-bottom: 1px solid rgba(26, 42, 58, 0.12);
+      flex-wrap: wrap;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tab {
+      border: 1px solid rgba(26, 42, 58, 0.2);
+      background: #fff;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .tab.active {
+      border-color: var(--brand);
+      color: #fff;
+      background: var(--brand);
+    }
+
+    .panel {
+      display: none;
+      grid-template-columns: 240px 1fr;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .panel.active {
+      display: grid;
+    }
+
+    #level2.panel.active {
+      grid-template-columns: 240px 1fr;
+      align-items: start;
+    }
+
+    .sidebar {
+      background: #f8fcff;
+      border: 1px solid rgba(26, 42, 58, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 340px;
+    }
+
+    .sidebar h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .draggables {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .piece {
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      border: 1px solid rgba(26, 42, 58, 0.2);
+      cursor: grab;
+      background: #fff;
+      padding: 4px;
+      justify-self: center;
+      transition: transform 0.18s ease;
+    }
+
+    .piece:active {
+      cursor: grabbing;
+      transform: scale(1.04);
+    }
+
+    .piece.used {
+      opacity: 0.35;
+      filter: grayscale(0.4);
+      pointer-events: none;
+    }
+
+    .canvas-wrap {
+      background: #fff;
+      border: 1px solid rgba(26, 42, 58, 0.12);
+      border-radius: 12px;
+      padding: 12px;
+      overflow: auto;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, var(--cell));
+      grid-template-rows: repeat(4, var(--cell));
+      border: 2px solid #44576a;
+      width: var(--board-size);
+      height: var(--board-size);
+      position: relative;
+      margin: 4px auto;
+      background: #fff;
+    }
+
+    .level1-free-piece {
+      position: absolute;
+      width: var(--cell);
+      height: var(--cell);
+      object-fit: fill;
+      border: 1px solid rgba(26, 42, 58, 0.2);
+      cursor: grab;
+      z-index: 6;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .cell {
+      border: 1px solid #bdd2df;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #4b6477;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell.center-zone {
+      border: 3px solid #111;
+    }
+
+    .drop-zone {
+      background: rgba(255, 183, 3, 0.12);
+      outline: 2px dashed rgba(255, 183, 3, 0.45);
+      outline-offset: -4px;
+    }
+
+    .drop-zone.drag-over {
+      background: rgba(42, 157, 143, 0.18);
+      outline-color: rgba(42, 157, 143, 0.7);
+    }
+
+    .slot-piece {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      border: 0;
+      padding: 0;
+      display: block;
+      object-fit: fill;
+    }
+
+    .status {
+      min-height: 24px;
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .status.ok {
+      color: var(--ok);
+    }
+
+    .status.err {
+      color: var(--danger);
+    }
+
+    .controls {
+      display: grid;
+      gap: 10px;
+      font-size: 0.92rem;
+    }
+
+    .worklog {
+      border-top: 1px dashed rgba(26, 42, 58, 0.25);
+      padding-top: 10px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .worklog h3 {
+      margin: 0;
+      font-size: 0.95rem;
+    }
+
+    .workshelf {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .workfeed {
+      display: grid;
+      gap: 10px;
+      max-height: 420px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .attempt-actions {
+      margin-top: 10px;
+      display: grid;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .attempt-actions button {
+      font: inherit;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(26, 42, 58, 0.22);
+      background: #fff;
+      cursor: pointer;
+    }
+
+    .saved-shot {
+      width: 100%;
+      border: 1px solid rgba(26, 42, 58, 0.2);
+      border-radius: 8px;
+      background: #fff;
+      display: block;
+      padding: 6px;
+    }
+
+    .saved-caption {
+      margin: 0 0 6px;
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    .controls label {
+      display: grid;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    .controls input,
+    .controls select,
+    .controls button {
+      font: inherit;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(26, 42, 58, 0.22);
+      background: #fff;
+    }
+
+    .controls button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: 0.2s ease;
+    }
+
+    .controls button:hover {
+      background: #f2f8ff;
+    }
+
+    .dual-scene {
+      position: relative;
+      width: calc(var(--cell) * 7 + 2px);
+      height: var(--board-size);
+      margin: 6px auto;
+      background: #fff;
+      border: 2px solid #44576a;
+      overflow: hidden;
+    }
+
+    .dual-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell));
+      grid-template-rows: repeat(4, var(--cell));
+      pointer-events: none;
+    }
+
+    .dual-cell {
+      border: 1px solid #bdd2df;
+    }
+
+    .focus-box {
+      position: absolute;
+      width: calc(var(--cell) * 2);
+      height: calc(var(--cell) * 2);
+      border: 4px solid #111;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .focus-left {
+      left: var(--cell);
+      top: var(--cell);
+    }
+
+    .focus-right {
+      left: calc(var(--cell) * 4);
+      top: var(--cell);
+    }
+
+    .trace-layer,
+    .shape-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      overflow: visible;
+    }
+
+    .trace-layer {
+      pointer-events: none;
+    }
+
+    .shape-layer {
+      pointer-events: auto;
+    }
+
+    .shape {
+      fill: #ffb703;
+      stroke: #1d3557;
+      stroke-width: 2;
+      filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.12));
+    }
+
+    .vertex {
+      fill: #fff;
+      stroke: #1d3557;
+      stroke-width: 2;
+    }
+
+    .trace-line {
+      stroke: #0081a7;
+      stroke-width: 3;
+      stroke-linecap: round;
+      fill: none;
+    }
+
+    .trace-arc {
+      stroke: #d1495b;
+      stroke-width: 3;
+      fill: none;
+      stroke-linecap: round;
+      stroke-dasharray: 4 4;
+    }
+
+    @media (max-width: 900px) {
+      .panel {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        min-height: auto;
+      }
+
+      :root {
+        --cell: 52px;
+      }
+
+      #level2.panel.active {
+        grid-template-columns: 1fr;
+      }
+
+      .workshelf {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <h1 class="title">图形运动闯关站（五年级）</h1>
+      <div class="tabs">
+        <button class="tab active" data-tab="level1">第一关</button>
+        <button class="tab" data-tab="level2">第二关</button>
+      </div>
+    </header>
+
+    <section class="panel active" id="level1">
+      <aside class="sidebar">
+        <h2>操作栏</h2>
+        <p class="hint">1.摆一摆：将操作栏图形按PPT图示样子摆好。<br>2.想一想：摆的时候要注意什么？<br>3.说一说：和同桌说一说你为什么这么摆</p>
+        <div class="draggables" id="pieces"></div>
+        <p class="status" id="level1Status">请先点击左侧任意图片放到画布上。</p>
+      </aside>
+
+      <div class="canvas-wrap">
+        <div class="board" id="level1Board"></div>
+        <div class="attempt-actions">
+          <button id="level1UndoBtn">撤回</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="level2">
+      <aside class="sidebar">
+        <h2>操作栏</h2>
+        <p class="hint">1. 想一想：怎么操作才能将图形摆正确<br>2. 试一试：根据操作栏提示，拖动图形进行平移或旋转，每摆好一张图片就把它保存到下方作品栏<br>3. 比一比：谁的摆放方法更巧妙</p>
+
+        <div class="controls">
+          <label>
+            平移（列，正右负左）
+            <input id="moveDx" type="number" value="1" step="1" />
+          </label>
+          <label>
+            平移（行，正下负上）
+            <input id="moveDy" type="number" value="0" step="1" />
+          </label>
+          <button id="translateBtn">执行平移</button>
+
+          <label>
+            旋转中心（图形顶点）
+            <select id="pivotSelect">
+              <option value="0">左上顶点</option>
+              <option value="1">右上顶点</option>
+              <option value="2">右下顶点</option>
+              <option value="3">左下顶点</option>
+            </select>
+          </label>
+          <button id="rotateBtn">顺时针旋转 90°</button>
+          <button id="rotateCcwBtn">逆时针旋转 90°</button>
+
+          <button id="resetBtn">重置第二关</button>
+        </div>
+
+        <p class="status" id="level2Status">左侧2x2已出现4个小方格，请先点击任意一格进行操作。</p>
+      </aside>
+
+      <div class="canvas-wrap">
+        <div class="dual-scene" id="scene">
+          <div class="dual-grid" id="dualGrid"></div>
+          <div class="focus-box focus-left"></div>
+          <div class="focus-box focus-right"></div>
+          <svg class="trace-layer" id="traceLayer"></svg>
+          <svg class="shape-layer" id="shapeLayer"></svg>
+        </div>
+        <div class="attempt-actions">
+          <button id="undoBtn">撤回一步</button>
+          <button id="finishArtworkBtn">保存一步</button>
+          <button id="secondAttemptBtn">第二次尝试</button>
+        </div>
+        <div class="workshelf">
+          <div class="worklog">
+            <h3>作品栏一（第一次）</h3>
+            <div class="workfeed" id="feed1"></div>
+          </div>
+          <div class="worklog">
+            <h3>作品栏二（第二次）</h3>
+            <div class="workfeed" id="feed2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll(".tab");
+    const panels = document.querySelectorAll(".panel");
+
+    tabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabs.forEach((t) => t.classList.remove("active"));
+        panels.forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    const pieceImages = [
+      "assets/IMG_6123_part1.jpg",
+      "assets/IMG_6123_part2.jpg",
+      "assets/IMG_6123_part3.jpg",
+      "assets/IMG_6123_part4.jpg"
+    ];
+
+    const level1Board = document.getElementById("level1Board");
+    const piecesWrap = document.getElementById("pieces");
+    const level1Status = document.getElementById("level1Status");
+    const level1BoardPieces = new Map();
+    const level1HistoryStack = [];
+    let level1DragState = null;
+
+    function buildLevel1() {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if ((r === 1 || r === 2) && (c === 1 || c === 2)) {
+            cell.classList.add("center-zone");
+          }
+          level1Board.appendChild(cell);
+        }
+      }
+
+      pieceImages.forEach((src, idx) => {
+        const img = document.createElement("img");
+        img.className = "piece";
+        img.src = src;
+        img.alt = `图形${idx + 1}`;
+        img.draggable = false;
+        img.dataset.index = String(idx + 1);
+        img.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          pushLevel1History();
+          const boardPiece = createLevel1BoardPiece(idx + 1, src);
+          const boardRect = level1Board.getBoundingClientRect();
+          const left = e.clientX - boardRect.left - cellSize() / 2;
+          const top = e.clientY - boardRect.top - cellSize() / 2;
+          boardPiece.style.left = `${left}px`;
+          boardPiece.style.top = `${top}px`;
+          startLevel1Drag(boardPiece, e, cellSize() / 2, cellSize() / 2, false);
+        });
+        piecesWrap.appendChild(img);
+      });
+      level1Status.textContent = "第一关已关闭磁力吸附：点击左侧图片放到画布后可自由拖动，拖出画布会删除。";
+      level1Status.className = "status";
+    }
+
+    function createLevel1BoardPiece(index, src) {
+      if (level1BoardPieces.has(index)) {
+        return level1BoardPieces.get(index);
+      }
+      const piece = document.createElement("img");
+      piece.className = "level1-free-piece";
+      piece.src = src;
+      piece.alt = `第一关图形${index}`;
+      piece.dataset.index = String(index);
+      piece.style.left = `${(index - 1) * 8 + cellSize()}px`;
+      piece.style.top = `${cellSize()}px`;
+      piece.addEventListener("pointerdown", (e) => {
+        pushLevel1History();
+        const rect = piece.getBoundingClientRect();
+        startLevel1Drag(piece, e, e.clientX - rect.left, e.clientY - rect.top, false);
+      });
+      level1Board.appendChild(piece);
+      level1BoardPieces.set(index, piece);
+      return piece;
+    }
+
+    function startLevel1Drag(piece, e, offsetX, offsetY, saveHistory = true) {
+      if (saveHistory) {
+        pushLevel1History();
+      }
+      level1DragState = {
+        piece,
+        offsetX,
+        offsetY
+      };
+      piece.style.cursor = "grabbing";
+    }
+
+    function snapshotLevel1State() {
+      return Array.from(level1BoardPieces.entries()).map(([idx, piece]) => ({
+        idx,
+        left: piece.style.left || "0px",
+        top: piece.style.top || "0px"
+      }));
+    }
+
+    function restoreLevel1State(state) {
+      level1BoardPieces.forEach((piece) => piece.remove());
+      level1BoardPieces.clear();
+      state.forEach((item) => {
+        const piece = createLevel1BoardPiece(item.idx, pieceImages[item.idx - 1]);
+        piece.style.left = item.left;
+        piece.style.top = item.top;
+      });
+    }
+
+    function pushLevel1History() {
+      level1HistoryStack.push(snapshotLevel1State());
+    }
+
+    function undoLevel1() {
+      const prev = level1HistoryStack.pop();
+      if (!prev) {
+        level1Status.textContent = "第一关没有可撤回的操作。";
+        level1Status.className = "status err";
+        return;
+      }
+      restoreLevel1State(prev);
+      level1Status.textContent = "第一关已撤回一步。";
+      level1Status.className = "status ok";
+    }
+
+    function handleLevel1DragMove(e) {
+      if (!level1DragState) {
+        return;
+      }
+      const rect = level1Board.getBoundingClientRect();
+      const left = e.clientX - rect.left - level1DragState.offsetX;
+      const top = e.clientY - rect.top - level1DragState.offsetY;
+      level1DragState.piece.style.left = `${left}px`;
+      level1DragState.piece.style.top = `${top}px`;
+    }
+
+    function handleLevel1DragEnd() {
+      if (!level1DragState) {
+        return;
+      }
+      const piece = level1DragState.piece;
+      piece.style.cursor = "grab";
+      const rect = level1Board.getBoundingClientRect();
+      const pRect = piece.getBoundingClientRect();
+      const centerX = pRect.left + pRect.width / 2;
+      const centerY = pRect.top + pRect.height / 2;
+      const out = centerX < rect.left || centerX > rect.right || centerY < rect.top || centerY > rect.bottom;
+      if (out) {
+        const idx = Number(piece.dataset.index);
+        piece.remove();
+        level1BoardPieces.delete(idx);
+        level1Status.textContent = `第 ${idx} 幅图片已移出画布并删除。`;
+        level1Status.className = "status err";
+      }
+      level1DragState = null;
+    }
+
+    buildLevel1();
+
+    const dualGrid = document.getElementById("dualGrid");
+    for (let i = 0; i < 28; i++) {
+      const dc = document.createElement("div");
+      dc.className = "dual-cell";
+      dualGrid.appendChild(dc);
+    }
+
+    const scene = document.getElementById("scene");
+    const traceLayer = document.getElementById("traceLayer");
+    const shapeLayer = document.getElementById("shapeLayer");
+    const level2Status = document.getElementById("level2Status");
+    const feed1 = document.getElementById("feed1");
+    const feed2 = document.getElementById("feed2");
+    const historyStack = [];
+    const recordsByAttempt = { 1: [], 2: [] };
+    const entriesByAttempt = { 1: [], 2: [] };
+    const saveCursorByAttempt = { 1: 0, 2: 0 };
+    let currentAttempt = 1;
+    let dragState = null;
+
+    const cellSize = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cell"));
+
+    function makeInitialTiles() {
+      return [
+        { id: 1, x: 1, y: 1, size: 1, angle: 0, img: pieceImages[0] },
+        { id: 2, x: 2, y: 1, size: 1, angle: 0, img: pieceImages[1] },
+        { id: 3, x: 1, y: 2, size: 1, angle: 0, img: pieceImages[2] },
+        { id: 4, x: 2, y: 2, size: 1, angle: 0, img: pieceImages[3] }
+      ];
+    }
+
+    let tiles = makeInitialTiles();
+    let selectedTileId = null;
+
+    function getSelectedTile() {
+      return tiles.find((t) => t.id === selectedTileId) || null;
+    }
+
+    function getCorners(s) {
+      return [
+        { x: s.x, y: s.y },
+        { x: s.x + s.size, y: s.y },
+        { x: s.x + s.size, y: s.y + s.size },
+        { x: s.x, y: s.y + s.size }
+      ];
+    }
+
+    function toPx(n) {
+      return n * cellSize();
+    }
+
+    function setSvgImageHref(node, src) {
+      node.setAttribute("href", src);
+      node.setAttributeNS("http://www.w3.org/1999/xlink", "href", src);
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function pointerToGrid(clientX, clientY) {
+      const rect = scene.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left) / cellSize(),
+        y: (clientY - rect.top) / cellSize()
+      };
+    }
+
+    function snapshotState() {
+      return {
+        tiles: tiles.map((t) => ({ ...t })),
+        selectedTileId,
+        currentAttempt,
+        traceHtml: traceLayer.innerHTML,
+        stepRecords: [...recordsByAttempt[currentAttempt]],
+        entries: JSON.parse(JSON.stringify(entriesByAttempt[currentAttempt])),
+        saveCursor: saveCursorByAttempt[currentAttempt]
+      };
+    }
+
+    function drawShape() {
+      shapeLayer.innerHTML = "";
+      const cs = cellSize();
+      tiles.forEach((tileState) => {
+        const x = toPx(tileState.x);
+        const y = toPx(tileState.y);
+        const side = cs * tileState.size;
+        const cx = x + side / 2;
+        const cy = y + side / 2;
+
+        const img = document.createElementNS("http://www.w3.org/2000/svg", "image");
+        setSvgImageHref(img, tileState.img);
+        img.setAttribute("x", String(x));
+        img.setAttribute("y", String(y));
+        img.setAttribute("width", String(side));
+        img.setAttribute("height", String(side));
+        img.setAttribute("preserveAspectRatio", "none");
+        img.style.cursor = selectedTileId === tileState.id ? "grab" : "pointer";
+        if (tileState.angle % 360 !== 0) {
+          img.setAttribute("transform", `rotate(${tileState.angle} ${cx} ${cy})`);
+        }
+        img.addEventListener("click", () => {
+          selectedTileId = tileState.id;
+          drawShape();
+          updateStatus(`已选中第 ${tileState.id} 块，可以开始移动或旋转。`, "ok");
+        });
+        img.addEventListener("pointerdown", (e) => {
+          if (selectedTileId !== tileState.id) {
+            return;
+          }
+          e.preventDefault();
+          const start = pointerToGrid(e.clientX, e.clientY);
+          dragState = {
+            tileId: tileState.id,
+            startPointerX: start.x,
+            startPointerY: start.y,
+            originX: tileState.x,
+            originY: tileState.y,
+            beforeState: snapshotState()
+          };
+          img.style.cursor = "grabbing";
+        });
+        shapeLayer.appendChild(img);
+
+        const outline = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        outline.setAttribute("x", String(x + 2));
+        outline.setAttribute("y", String(y + 2));
+        outline.setAttribute("width", String(side - 4));
+        outline.setAttribute("height", String(side - 4));
+        outline.setAttribute("fill", "none");
+        outline.setAttribute("stroke-width", selectedTileId === tileState.id ? "4" : "2");
+        outline.setAttribute("stroke", selectedTileId === tileState.id ? "#1d3557" : "rgba(29,53,87,0.35)");
+        shapeLayer.appendChild(outline);
+      });
+
+      const selected = getSelectedTile();
+      if (!selected) {
+        return;
+      }
+      const corners = getCorners(selected);
+      corners.forEach((p) => {
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("class", "vertex");
+        dot.setAttribute("cx", String(toPx(p.x)));
+        dot.setAttribute("cy", String(toPx(p.y)));
+        dot.setAttribute("r", "4");
+        shapeLayer.appendChild(dot);
+      });
+    }
+
+    function setSvgViewBox() {
+      const w = cellSize() * 7;
+      const h = cellSize() * 4;
+      [traceLayer, shapeLayer].forEach((svg) => {
+        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        svg.setAttribute("width", String(w));
+        svg.setAttribute("height", String(h));
+      });
+    }
+
+    function addTraceLine(from, to) {
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      line.setAttribute("class", "trace-line");
+      line.setAttribute(
+        "d",
+        `M ${toPx(from.x + from.size / 2)} ${toPx(from.y + from.size / 2)} L ${toPx(to.x + to.size / 2)} ${toPx(to.y + to.size / 2)}`
+      );
+      traceLayer.appendChild(line);
+    }
+
+    function addTraceArc(pivot, startCorner, endCorner, clockwise = true) {
+      const radius = Math.hypot(startCorner.x - pivot.x, startCorner.y - pivot.y);
+      const arc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      arc.setAttribute("class", "trace-arc");
+      const sweep = clockwise ? 1 : 0;
+      arc.setAttribute(
+        "d",
+        `M ${toPx(startCorner.x)} ${toPx(startCorner.y)} A ${toPx(radius)} ${toPx(radius)} 0 0 ${sweep} ${toPx(endCorner.x)} ${toPx(endCorner.y)}`
+      );
+      traceLayer.appendChild(arc);
+    }
+
+    function pushHistory() {
+      historyStack.push(snapshotState());
+    }
+
+    function currentRecords() {
+      return recordsByAttempt[currentAttempt];
+    }
+
+    function renderWorkFeeds() {
+      feed1.innerHTML = "";
+      feed2.innerHTML = "";
+
+      entriesByAttempt[1].forEach((entry) => {
+        const wrap = document.createElement("div");
+        wrap.className = "saved-shot";
+        const caption = document.createElement("p");
+        caption.className = "saved-caption";
+        caption.textContent = entry.text;
+        const svg = buildSceneShotSvg(entry.shot);
+        svg.style.display = "block";
+        svg.style.width = "100%";
+        svg.style.height = "auto";
+        wrap.appendChild(caption);
+        wrap.appendChild(svg);
+        feed1.appendChild(wrap);
+      });
+
+      const savedCursor1 = saveCursorByAttempt[1];
+      recordsByAttempt[1].slice(savedCursor1).forEach((txt) => {
+        const wrap = document.createElement("div");
+        wrap.className = "saved-shot";
+        const caption = document.createElement("p");
+        caption.className = "saved-caption";
+        caption.textContent = `${txt}（未保存）`;
+        wrap.appendChild(caption);
+        feed1.appendChild(wrap);
+      });
+
+      entriesByAttempt[2].forEach((entry) => {
+        const wrap = document.createElement("div");
+        wrap.className = "saved-shot";
+        const caption = document.createElement("p");
+        caption.className = "saved-caption";
+        caption.textContent = entry.text;
+        const svg = buildSceneShotSvg(entry.shot);
+        svg.style.display = "block";
+        svg.style.width = "100%";
+        svg.style.height = "auto";
+        wrap.appendChild(caption);
+        wrap.appendChild(svg);
+        feed2.appendChild(wrap);
+      });
+
+      const savedCursor2 = saveCursorByAttempt[2];
+      recordsByAttempt[2].slice(savedCursor2).forEach((txt) => {
+        const wrap = document.createElement("div");
+        wrap.className = "saved-shot";
+        const caption = document.createElement("p");
+        caption.className = "saved-caption";
+        caption.textContent = `${txt}（未保存）`;
+        wrap.appendChild(caption);
+        feed2.appendChild(wrap);
+      });
+    }
+
+    function formatMoveDirection(dx, dy) {
+      const xText = dx === 0 ? "左右不移动" : `向${dx > 0 ? "右" : "左"}${Math.abs(dx)}格`;
+      const yText = dy === 0 ? "上下不移动" : `向${dy > 0 ? "下" : "上"}${Math.abs(dy)}格`;
+      return `${xText}，${yText}`;
+    }
+
+    function rotatePointClockwise(p, pivot) {
+      const dx = p.x - pivot.x;
+      const dy = p.y - pivot.y;
+      return {
+        // Screen coordinates use y-down, so clockwise 90° is (-dy, dx).
+        x: pivot.x - dy,
+        y: pivot.y + dx
+      };
+    }
+
+    function rotatePointCounterclockwise(p, pivot) {
+      const dx = p.x - pivot.x;
+      const dy = p.y - pivot.y;
+      return {
+        x: pivot.x + dy,
+        y: pivot.y - dx
+      };
+    }
+
+    function captureFullSceneSnapshot() {
+      const tracePaths = Array.from(traceLayer.querySelectorAll("path")).map((p) => ({
+        cls: p.getAttribute("class") || "",
+        d: p.getAttribute("d") || ""
+      }));
+      return {
+        tiles: tiles.map((t) => ({ ...t })),
+        traces: tracePaths
+      };
+    }
+
+    function buildSceneShotSvg(shot) {
+      const ns = "http://www.w3.org/2000/svg";
+      const unit = 64;
+      const w = 7 * unit;
+      const h = 4 * unit;
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      const bg = document.createElementNS(ns, "rect");
+      bg.setAttribute("x", "0");
+      bg.setAttribute("y", "0");
+      bg.setAttribute("width", String(w));
+      bg.setAttribute("height", String(h));
+      bg.setAttribute("fill", "#fff");
+      svg.appendChild(bg);
+
+      for (let c = 1; c < 7; c++) {
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", String(c * unit));
+        line.setAttribute("y1", "0");
+        line.setAttribute("x2", String(c * unit));
+        line.setAttribute("y2", String(h));
+        line.setAttribute("stroke", "#bdd2df");
+        line.setAttribute("stroke-width", "1");
+        svg.appendChild(line);
+      }
+      for (let r = 1; r < 4; r++) {
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", "0");
+        line.setAttribute("y1", String(r * unit));
+        line.setAttribute("x2", String(w));
+        line.setAttribute("y2", String(r * unit));
+        line.setAttribute("stroke", "#bdd2df");
+        line.setAttribute("stroke-width", "1");
+        svg.appendChild(line);
+      }
+
+      const leftBox = document.createElementNS(ns, "rect");
+      leftBox.setAttribute("x", String(unit));
+      leftBox.setAttribute("y", String(unit));
+      leftBox.setAttribute("width", String(2 * unit));
+      leftBox.setAttribute("height", String(2 * unit));
+      leftBox.setAttribute("fill", "none");
+      leftBox.setAttribute("stroke", "#111");
+      leftBox.setAttribute("stroke-width", "4");
+      svg.appendChild(leftBox);
+
+      const rightBox = document.createElementNS(ns, "rect");
+      rightBox.setAttribute("x", String(4 * unit));
+      rightBox.setAttribute("y", String(unit));
+      rightBox.setAttribute("width", String(2 * unit));
+      rightBox.setAttribute("height", String(2 * unit));
+      rightBox.setAttribute("fill", "none");
+      rightBox.setAttribute("stroke", "#111");
+      rightBox.setAttribute("stroke-width", "4");
+      svg.appendChild(rightBox);
+
+      shot.traces.forEach((tp) => {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", tp.d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke-linecap", "round");
+        if (tp.cls === "trace-arc") {
+          path.setAttribute("stroke", "#d1495b");
+          path.setAttribute("stroke-width", "3");
+          path.setAttribute("stroke-dasharray", "4 4");
+        } else {
+          path.setAttribute("stroke", "#0081a7");
+          path.setAttribute("stroke-width", "3");
+        }
+        svg.appendChild(path);
+      });
+
+      shot.tiles.forEach((t) => {
+        const group = document.createElementNS(ns, "g");
+        const image = document.createElementNS(ns, "image");
+        const x = t.x * unit;
+        const y = t.y * unit;
+        const cx = x + unit / 2;
+        const cy = y + unit / 2;
+        if (t.angle % 360 !== 0) {
+          group.setAttribute("transform", `rotate(${t.angle} ${cx} ${cy})`);
+        }
+        setSvgImageHref(image, t.img);
+        image.setAttribute("x", String(x));
+        image.setAttribute("y", String(y));
+        image.setAttribute("width", String(unit));
+        image.setAttribute("height", String(unit));
+        image.setAttribute("preserveAspectRatio", "none");
+        group.appendChild(image);
+        svg.appendChild(group);
+      });
+
+      const border = document.createElementNS(ns, "rect");
+      border.setAttribute("x", "0");
+      border.setAttribute("y", "0");
+      border.setAttribute("width", String(w));
+      border.setAttribute("height", String(h));
+      border.setAttribute("fill", "none");
+      border.setAttribute("stroke", "#44576a");
+      border.setAttribute("stroke-width", "2");
+      svg.appendChild(border);
+
+      return svg;
+    }
+
+    function redrawAll() {
+      setSvgViewBox();
+      drawShape();
+    }
+
+    function handleDragMove(e) {
+      if (!dragState) {
+        return;
+      }
+      const current = tiles.find((t) => t.id === dragState.tileId);
+      if (!current) {
+        return;
+      }
+      const p = pointerToGrid(e.clientX, e.clientY);
+      const dx = Math.round(p.x - dragState.startPointerX);
+      const dy = Math.round(p.y - dragState.startPointerY);
+      const nx = clamp(dragState.originX + dx, 0, 7 - current.size);
+      const ny = clamp(dragState.originY + dy, 0, 4 - current.size);
+      if (nx === current.x && ny === current.y) {
+        return;
+      }
+      tiles = tiles.map((t) => (t.id === current.id ? { ...t, x: nx, y: ny } : t));
+      drawShape();
+    }
+
+    function handleDragEnd() {
+      if (!dragState) {
+        return;
+      }
+      const moved = tiles.find((t) => t.id === dragState.tileId);
+      if (!moved) {
+        dragState = null;
+        return;
+      }
+      const from = { ...moved, x: dragState.originX, y: dragState.originY };
+      const to = { ...moved };
+      const deltaX = to.x - from.x;
+      const deltaY = to.y - from.y;
+
+      if (deltaX !== 0 || deltaY !== 0) {
+        historyStack.push(dragState.beforeState);
+        addTraceLine(from, to);
+        currentRecords().push(`第${moved.id}块拖动平移：${formatMoveDirection(deltaX, deltaY)}`);
+        renderWorkFeeds();
+        updateStatus(`第 ${moved.id} 块已磁吸平移到新格子。`, "ok");
+      }
+      drawShape();
+      dragState = null;
+    }
+
+    function updateStatus(text, type = "") {
+      level2Status.textContent = text;
+      level2Status.className = `status ${type}`.trim();
+    }
+
+    function doTranslate() {
+      const current = getSelectedTile();
+      if (!current) {
+        updateStatus("请先点击一个小方格，再执行平移。", "err");
+        return;
+      }
+      const dx = Number(document.getElementById("moveDx").value);
+      const dy = Number(document.getElementById("moveDy").value);
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+        updateStatus("请输入有效的平移步数。", "err");
+        return;
+      }
+
+      const from = { ...current };
+      const to = { ...current, x: current.x + dx, y: current.y + dy };
+
+      if (to.x < 0 || to.y < 0 || to.x + to.size > 7 || to.y + to.size > 4) {
+        updateStatus("超出双画布范围，平移失败。", "err");
+        return;
+      }
+
+      pushHistory();
+      tiles = tiles.map((t) => (t.id === current.id ? to : t));
+      addTraceLine(from, to);
+      currentRecords().push(`第${current.id}块拖动平移：${formatMoveDirection(dx, dy)}`);
+      renderWorkFeeds();
+      drawShape();
+      updateStatus(`已平移：列 ${dx >= 0 ? "+" : ""}${dx}，行 ${dy >= 0 ? "+" : ""}${dy}。`, "ok");
+    }
+
+    function doRotate(clockwise = true) {
+      const current = getSelectedTile();
+      if (!current) {
+        updateStatus("请先点击一个小方格，再执行旋转。", "err");
+        return;
+      }
+      const pivotIdx = Number(document.getElementById("pivotSelect").value);
+      const corners = getCorners(current);
+      const pivot = corners[pivotIdx];
+      const rotateFn = clockwise ? rotatePointClockwise : rotatePointCounterclockwise;
+
+      const rotated = corners.map((p) => rotateFn(p, pivot));
+      const xs = rotated.map((p) => p.x);
+      const ys = rotated.map((p) => p.y);
+      const next = {
+        x: Math.min(...xs),
+        y: Math.min(...ys),
+        size: current.size,
+        angle: (current.angle + (clockwise ? 90 : 270)) % 360,
+        id: current.id,
+        img: current.img
+      };
+
+      if (next.x < 0 || next.y < 0 || next.x + next.size > 7 || next.y + next.size > 4) {
+        updateStatus("旋转后会超出范围，请换一个顶点或先平移。", "err");
+        return;
+      }
+
+      const movingCornerStart = corners[(pivotIdx + 1) % 4];
+      const movingCornerEnd = rotateFn(movingCornerStart, pivot);
+
+      pushHistory();
+      tiles = tiles.map((t) => (t.id === current.id ? next : t));
+      addTraceArc(pivot, movingCornerStart, movingCornerEnd, clockwise);
+      const directionText = clockwise ? "顺时针" : "逆时针";
+      currentRecords().push(`第${current.id}块旋转：以${["左上", "右上", "右下", "左下"][pivotIdx]}顶点 为中心，${directionText}90°`);
+      renderWorkFeeds();
+      drawShape();
+      updateStatus(`已围绕所选顶点${directionText}旋转 90°，弧线轨迹已保留。`, "ok");
+    }
+
+    function undoLevel2() {
+      const last = historyStack.pop();
+      if (!last) {
+        updateStatus("没有可撤回的操作。", "err");
+        return;
+      }
+      tiles = last.tiles.map((t) => ({ ...t }));
+      selectedTileId = last.selectedTileId;
+      currentAttempt = last.currentAttempt;
+      traceLayer.innerHTML = last.traceHtml;
+      recordsByAttempt[currentAttempt] = [...last.stepRecords];
+      entriesByAttempt[currentAttempt] = [...last.entries];
+      saveCursorByAttempt[currentAttempt] = last.saveCursor;
+      renderWorkFeeds();
+      drawShape();
+      updateStatus("已撤回一步。", "ok");
+    }
+
+    function finishArtwork() {
+      pushHistory();
+      const shot = captureFullSceneSnapshot();
+      const stepCount = entriesByAttempt[currentAttempt].length + 1;
+      const pending = currentRecords().slice(saveCursorByAttempt[currentAttempt]);
+      const note = pending.length > 0 ? pending.join("；") : `第${currentAttempt}次尝试第${stepCount}步：保存当前画布`;
+      entriesByAttempt[currentAttempt].push({ text: note, shot });
+      saveCursorByAttempt[currentAttempt] = currentRecords().length;
+      renderWorkFeeds();
+      updateStatus(`第 ${currentAttempt} 次尝试已保存第 ${stepCount} 步。`, "ok");
+      if (currentAttempt === 1 && stepCount >= 4) {
+        startSecondAttempt(true);
+      }
+    }
+
+    function resetLevel2() {
+      currentAttempt = 1;
+      tiles = makeInitialTiles();
+      selectedTileId = null;
+      dragState = null;
+      traceLayer.innerHTML = "";
+      historyStack.length = 0;
+      recordsByAttempt[1] = [];
+      recordsByAttempt[2] = [];
+      entriesByAttempt[1] = [];
+      entriesByAttempt[2] = [];
+      saveCursorByAttempt[1] = 0;
+      saveCursorByAttempt[2] = 0;
+      renderWorkFeeds();
+      redrawAll();
+      updateStatus("已完全重置第二关，两个作品栏记录都已清空。", "");
+    }
+
+    function startSecondAttempt(auto = false) {
+      currentAttempt = 2;
+      tiles = makeInitialTiles();
+      selectedTileId = null;
+      dragState = null;
+      traceLayer.innerHTML = "";
+      historyStack.length = 0;
+      recordsByAttempt[2] = [];
+      entriesByAttempt[2] = [];
+      saveCursorByAttempt[2] = 0;
+      renderWorkFeeds();
+      redrawAll();
+      updateStatus(
+        auto ? "第一次已保存4步，已自动进入第二次尝试。" : "已进入第二次尝试，第一次作品栏记录已保留。",
+        "ok"
+      );
+    }
+
+    document.getElementById("translateBtn").addEventListener("click", doTranslate);
+    document.getElementById("rotateBtn").addEventListener("click", () => doRotate(true));
+    document.getElementById("rotateCcwBtn").addEventListener("click", () => doRotate(false));
+    document.getElementById("undoBtn").addEventListener("click", undoLevel2);
+    document.getElementById("level1UndoBtn").addEventListener("click", undoLevel1);
+    document.getElementById("resetBtn").addEventListener("click", resetLevel2);
+    document.getElementById("finishArtworkBtn").addEventListener("click", finishArtwork);
+    document.getElementById("secondAttemptBtn").addEventListener("click", startSecondAttempt);
+    window.addEventListener("pointermove", (e) => {
+      handleLevel1DragMove(e);
+      handleDragMove(e);
+    });
+    window.addEventListener("pointerup", () => {
+      handleLevel1DragEnd();
+      handleDragEnd();
+    });
+    window.addEventListener("pointercancel", () => {
+      handleLevel1DragEnd();
+      handleDragEnd();
+    });
+
+    window.addEventListener("resize", redrawAll);
+    redrawAll();
+    renderWorkFeeds();
+    updateStatus("左侧2x2已出现4个小方格，请先点击任意一格进行操作。");
+  </script>
+</body>
+</html>

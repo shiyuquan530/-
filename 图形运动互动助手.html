@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 图形运动互动助手</title>
+  <style>
+    :root {
+      --panel: #fff;
+      --line: #d6e3f5;
+      --ink: #163b67;
+      --main: #1f6df5;
+      --accent: #17a589;
+      --warn: #e67e22;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, #ebf3ff 0%, #f8fbff 60%, #eefbf7 100%);
+    }
+    .wrap {
+      min-height: 100vh;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(14, 42, 78, 0.08);
+      overflow: hidden;
+    }
+    .left { display: grid; grid-template-rows: auto 1fr auto; }
+    .header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(90deg, #f7faff, #f3fffc);
+    }
+    .header h1 { margin: 0; font-size: 20px; }
+    .header p { margin: 6px 0 0; font-size: 14px; color: #3f6392; }
+    .canvas-area {
+      padding: 12px;
+      display: grid;
+      place-items: center;
+    }
+    #gridCanvas {
+      width: min(92vw, 640px);
+      height: min(92vw, 640px);
+      border: 1px solid #a9bfdc;
+      border-radius: 10px;
+      background: #fff;
+      touch-action: manipulation;
+    }
+    .publish {
+      border-top: 1px solid var(--line);
+      padding: 12px 16px;
+    }
+    .publish h3 { margin: 0 0 10px; font-size: 16px; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    input, select, button {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: 1px solid #b8cce8;
+    }
+    input, select { background: #fff; color: #1b3c69; }
+    button {
+      background: var(--main);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary { background: #5a7ba8; }
+    button.accent { background: var(--accent); }
+    button.warn { background: var(--warn); }
+    button.ghost {
+      background: #eef5ff;
+      color: #25528e;
+      border: 1px solid #b7cae8;
+    }
+    button.active-mode {
+      background: #0e58d6;
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+    }
+    .saved-list {
+      max-height: 180px;
+      overflow: auto;
+      border: 1px dashed #bfd0ea;
+      border-radius: 8px;
+      padding: 8px;
+      background: #fbfdff;
+    }
+    .saved-item {
+      padding: 8px;
+      border-bottom: 1px solid #e8f0fb;
+      display: grid;
+      gap: 4px;
+    }
+    .saved-item:last-child { border-bottom: 0; }
+    .saved-title { font-weight: 600; color: #234d82; }
+    .thumbs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .thumbs img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border: 1px solid #c8d8ee;
+      border-radius: 6px;
+      background: #fff;
+    }
+    .right { padding: 12px; overflow: auto; }
+    .tool {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      background: #fcfeff;
+    }
+    .tool h3 { margin: 0 0 8px; font-size: 15px; }
+    .status {
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 8px;
+      background: #eef6ff;
+      color: #1d4f8f;
+      font-size: 13px;
+      min-height: 38px;
+    }
+    .hint {
+      font-size: 13px;
+      color: #41638f;
+      line-height: 1.5;
+    }
+    @media (max-width: 960px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="panel left">
+      <div class="header">
+        <h1>AI 图形运动互动助手</h1>
+        <p>五年级上册 · 图形的运动（点构线，选中图形后做平移 / 旋转 / 轴对称）</p>
+      </div>
+      <div class="canvas-area">
+        <canvas id="gridCanvas" width="640" height="640"></canvas>
+      </div>
+      <div class="publish">
+        <h3>作品发布</h3>
+        <div class="row">
+          <input id="workName" type="text" placeholder="输入作品名称（例如：小明-风车图）" style="min-width:220px;" />
+          <button id="saveWorkBtn" class="accent">保存当前作品</button>
+        </div>
+        <div id="savedList" class="saved-list"></div>
+      </div>
+    </section>
+
+    <aside class="panel right">
+      <div class="tool">
+        <h3>图形建构（坐标点）</h3>
+        <div class="row">
+          <button id="modePointBtn" class="active-mode">点模式</button>
+          <button id="modeLineBtn">线模式</button>
+          <button id="modeFaceBtn">构面模式</button>
+          <button id="modeSelectBtn">选中模式</button>
+        </div>
+        <div class="row">
+          <button id="finishFaceBtn" class="secondary">完成构面</button>
+          <button id="undoBtn" class="ghost">撤回一步</button>
+          <button id="clearSelectionBtn" class="ghost">清除选中</button>
+          <button id="clearBtn" class="warn">清空点线</button>
+          <button id="fillDemoBtn" class="secondary">示例图形</button>
+        </div>
+        <div class="hint">
+          1. 点模式：点击坐标点添加/删除点<br />
+          2. 线模式：依次点击两个已有点连线<br />
+          3. 构面模式：依次点击各点（每点一次），再点“完成构面”自动闭合<br />
+          4. 选中模式：点击某个图形上的点，可多选图形<br />
+          5. 轨迹颜色：平移黄，旋转橙，轴对称绿<br />
+          6. 运动前图形：虚线；运动后图形：实线<br />
+          7. 封闭图形右上角会出现“移”按钮，可拖拽自由移动
+        </div>
+      </div>
+
+      <div class="tool">
+        <h3>平移</h3>
+        <div class="row">
+          <label>dx <input id="dx" type="number" value="1" style="width:72px;" /></label>
+          <label>dy <input id="dy" type="number" value="1" style="width:72px;" /></label>
+          <button id="translateBtn">执行平移</button>
+        </div>
+      </div>
+
+      <div class="tool">
+        <h3>旋转</h3>
+        <div class="row">
+          <label>角度
+            <select id="angle">
+              <option value="90">90°</option>
+              <option value="180">180°</option>
+              <option value="270">270°</option>
+            </select>
+          </label>
+          <label>中心x <input id="cx" type="number" value="10" style="width:70px;" /></label>
+          <label>中心y <input id="cy" type="number" value="10" style="width:70px;" /></label>
+          <button id="rotateBtn">执行旋转</button>
+        </div>
+      </div>
+
+      <div class="tool">
+        <h3>轴对称</h3>
+        <div class="row">
+          <label>对称轴
+            <select id="axisDir">
+              <option value="x">x = k（竖直）</option>
+              <option value="y">y = k（水平）</option>
+            </select>
+          </label>
+          <label>k <input id="axisK" type="number" step="0.5" value="9.5" style="width:80px;" /></label>
+          <button id="mirrorBtn">执行轴对称</button>
+        </div>
+      </div>
+
+      <div class="tool">
+        <h3>坐标信息</h3>
+        <div id="coordInfo" style="font-size:14px;">当前坐标：无</div>
+        <div id="draftInfo" style="font-size:13px;color:#5d7ea8;margin-top:6px;">草稿：无</div>
+        <div id="selectionInfo" style="font-size:13px;color:#5d7ea8;margin-top:6px;">已选中图形：无</div>
+      </div>
+
+      <div id="status" class="status">准备就绪：请先在点模式中添加坐标点。</div>
+    </aside>
+  </div>
+
+  <script>
+    const COORD_COUNT = 20;
+    const COORD_MAX = COORD_COUNT - 1;
+    const STORAGE_KEY = "math_motion_works_v3";
+    const canvas = document.getElementById("gridCanvas");
+    const ctx = canvas.getContext("2d");
+    const coordInfo = document.getElementById("coordInfo");
+    const draftInfo = document.getElementById("draftInfo");
+    const selectionInfo = document.getElementById("selectionInfo");
+    const statusBox = document.getElementById("status");
+    const savedList = document.getElementById("savedList");
+
+    const points = new Set();
+    const lines = new Set();
+    const HISTORY_LIMIT = 80;
+    const MOTION_COLORS = {
+      translate: "#f1c40f",
+      rotate: "#e67e22",
+      mirror: "#2ecc71"
+    };
+    let mode = "point";
+    let hover = null;
+    let lineDraftStart = null;
+    let faceDraft = [];
+    const selectedShapeIds = new Set();
+    let motionOverlay = { type: null, trails: [], center: null, axis: null, preShape: null, params: null };
+    const historyStack = [];
+    let moveButtonHits = [];
+    let dragState = null;
+    let suppressClick = false;
+
+    function keyOf(x, y) { return `${x},${y}`; }
+    function parsePoint(k) {
+      const [x, y] = k.split(",").map(Number);
+      return { x, y };
+    }
+    function lineKey(a, b) { return a < b ? `${a}|${b}` : `${b}|${a}`; }
+    function parseLine(k) {
+      const [a, b] = k.split("|");
+      return { a, b };
+    }
+    function inside(x, y) {
+      return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x <= COORD_MAX && y >= 0 && y <= COORD_MAX;
+    }
+    function setStatus(text) { statusBox.textContent = text; }
+    function getBoardMetric(targetCanvas = canvas) {
+      const w = targetCanvas.width;
+      const h = targetCanvas.height;
+      const pad = 34;
+      const step = (w - pad * 2) / COORD_MAX;
+      return { w, h, pad, step };
+    }
+    function coordToCanvas(x, y, targetCanvas = canvas) {
+      const { h, pad, step } = getBoardMetric(targetCanvas);
+      return { cx: pad + x * step, cy: h - pad - y * step };
+    }
+    function canvasToCoord(px, py) {
+      const { h, pad, step } = getBoardMetric(canvas);
+      const x = Math.round((px - pad) / step);
+      const y = Math.round((h - pad - py) / step);
+      if (!inside(x, y)) return null;
+      const p = coordToCanvas(x, y, canvas);
+      const d = Math.hypot(p.cx - px, p.cy - py);
+      if (d > Math.max(7, step * 0.35)) return null;
+      return { x, y };
+    }
+    function canvasToCoordFloat(px, py) {
+      const { h, pad, step } = getBoardMetric(canvas);
+      return { x: (px - pad) / step, y: (h - pad - py) / step };
+    }
+    function mouseCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      return {
+        px: (e.clientX - rect.left) * scaleX,
+        py: (e.clientY - rect.top) * scaleY
+      };
+    }
+    function geometrySummary() {
+      return `点 ${points.size} 个，线 ${lines.size} 条，图形 ${getShapes().length} 个。`;
+    }
+
+    function getShapes() {
+      const adj = new Map();
+      for (const pk of points) adj.set(pk, new Set());
+      for (const lk of lines) {
+        const { a, b } = parseLine(lk);
+        if (!points.has(a) || !points.has(b)) continue;
+        if (!adj.has(a)) adj.set(a, new Set());
+        if (!adj.has(b)) adj.set(b, new Set());
+        adj.get(a).add(b);
+        adj.get(b).add(a);
+      }
+      const visited = new Set();
+      const out = [];
+      for (const pk of points) {
+        if (visited.has(pk)) continue;
+        const q = [pk];
+        const comp = [];
+        visited.add(pk);
+        while (q.length) {
+          const cur = q.shift();
+          comp.push(cur);
+          for (const nb of adj.get(cur) || []) {
+            if (!visited.has(nb)) {
+              visited.add(nb);
+              q.push(nb);
+            }
+          }
+        }
+        const compSet = new Set(comp);
+        const compLines = new Set();
+        const degree = new Map();
+        for (const pk2 of compSet) degree.set(pk2, 0);
+        for (const lk of lines) {
+          const { a, b } = parseLine(lk);
+          if (compSet.has(a) && compSet.has(b)) {
+            const nlk = lineKey(a, b);
+            compLines.add(nlk);
+            degree.set(a, (degree.get(a) || 0) + 1);
+            degree.set(b, (degree.get(b) || 0) + 1);
+          }
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const pk2 of compSet) {
+          const p2 = parsePoint(pk2);
+          if (p2.x < minX) minX = p2.x;
+          if (p2.y < minY) minY = p2.y;
+          if (p2.x > maxX) maxX = p2.x;
+          if (p2.y > maxY) maxY = p2.y;
+        }
+        const hasCycle = compLines.size >= compSet.size && compSet.size >= 3;
+        const noLooseEnds = [...degree.values()].every((v) => v >= 2);
+        const closed = hasCycle && noLooseEnds;
+        const sorted = [...comp].sort();
+        out.push({
+          id: sorted.join("#"),
+          pointKeys: compSet,
+          lineKeys: compLines,
+          closed,
+          bounds: { minX, minY, maxX, maxY }
+        });
+      }
+      return out;
+    }
+    function selectedShapes() {
+      const shapes = getShapes();
+      return shapes.filter((s) => selectedShapeIds.has(s.id));
+    }
+    function setSingleSelection(shapeId) {
+      selectedShapeIds.clear();
+      if (shapeId) selectedShapeIds.add(shapeId);
+    }
+    function refreshSelectionInfo() {
+      const list = selectedShapes();
+      if (!list.length) {
+        selectionInfo.textContent = "已选中图形：无";
+        return;
+      }
+      let p = 0;
+      let l = 0;
+      for (const s of list) {
+        p += s.pointKeys.size;
+        l += s.lineKeys.size;
+      }
+      selectionInfo.textContent = `已选中图形：${list.length}个（总点${p} 总线${l}）`;
+    }
+    function refreshDraftInfo() {
+      if (mode === "line") {
+        draftInfo.textContent = lineDraftStart ? `线草稿：起点 ${lineDraftStart}` : "线草稿：未选择起点";
+        return;
+      }
+      if (mode === "face") {
+        draftInfo.textContent = faceDraft.length ? `构面草稿：${faceDraft.join(" -> ")}` : "构面草稿：未开始";
+        return;
+      }
+      draftInfo.textContent = "草稿：无";
+    }
+    function refreshModeButtons() {
+      [["modePointBtn", "point"], ["modeLineBtn", "line"], ["modeFaceBtn", "face"], ["modeSelectBtn", "select"]].forEach(([id, m]) => {
+        document.getElementById(id).classList.toggle("active-mode", mode === m);
+      });
+    }
+    function setMode(nextMode) {
+      mode = nextMode;
+      lineDraftStart = null;
+      faceDraft = [];
+      refreshModeButtons();
+      refreshDraftInfo();
+      draw();
+      const map = {
+        point: "点模式：点击坐标点添加或删除点。",
+        line: "线模式：先点起点，再点终点，连接已有点。",
+        face: "构面模式：依次点击各点（每点一次），然后点“完成构面”。",
+        select: "选中模式：点击图形上的点，可多选或取消选中。"
+      };
+      setStatus(map[mode]);
+    }
+
+    function normalizeLines() {
+      const keep = new Set();
+      for (const lk of lines) {
+        const { a, b } = parseLine(lk);
+        if (points.has(a) && points.has(b) && a !== b) keep.add(lineKey(a, b));
+      }
+      lines.clear();
+      keep.forEach((k) => lines.add(k));
+      const shapes = getShapes();
+      const validIds = new Set(shapes.map((s) => s.id));
+      for (const id of [...selectedShapeIds]) {
+        if (!validIds.has(id)) selectedShapeIds.delete(id);
+      }
+      refreshSelectionInfo();
+    }
+    function snapshotState() {
+      return {
+        points: [...points],
+        lines: [...lines],
+        selectedShapeIds: [...selectedShapeIds],
+        lineDraftStart,
+        faceDraft: [...faceDraft],
+        motionOverlay: JSON.parse(JSON.stringify(motionOverlay))
+      };
+    }
+    function restoreState(state) {
+      points.clear();
+      lines.clear();
+      (state.points || []).forEach((k) => points.add(k));
+      (state.lines || []).forEach((k) => {
+        const info = parseLine(k);
+        lines.add(lineKey(info.a, info.b));
+      });
+      selectedShapeIds.clear();
+      (state.selectedShapeIds || []).forEach((id) => selectedShapeIds.add(id));
+      lineDraftStart = state.lineDraftStart || null;
+      faceDraft = [...(state.faceDraft || [])];
+      motionOverlay = state.motionOverlay || { type: null, trails: [], center: null, axis: null, preShape: null, params: null };
+      normalizeLines();
+      refreshDraftInfo();
+      refreshSelectionInfo();
+      draw();
+    }
+    function pushHistory() {
+      historyStack.push(snapshotState());
+      if (historyStack.length > HISTORY_LIMIT) historyStack.shift();
+    }
+    function undoLastStep() {
+      if (!historyStack.length) {
+        setStatus("没有可撤回的步骤。");
+        return;
+      }
+      const prev = historyStack.pop();
+      restoreState(prev);
+      setStatus("已撤回一步。");
+    }
+    function clearMotionOverlay() {
+      motionOverlay = { type: null, trails: [], center: null, axis: null, preShape: null, params: null };
+    }
+    function setMotionOverlay(action, trails, preShape) {
+      motionOverlay = {
+        type: action.type,
+        trails: trails || [],
+        center: action.type === "rotate" ? { x: action.cx, y: action.cy } : null,
+        axis: action.type === "mirror" ? { dir: action.dir, k: action.k } : null,
+        preShape: preShape || null,
+        params: action.type === "rotate" ? { angle: action.angle } : null
+      };
+    }
+    function deletePoint(pointKey) {
+      if (!points.has(pointKey)) return;
+      points.delete(pointKey);
+      for (const lk of [...lines]) {
+        const { a, b } = parseLine(lk);
+        if (a === pointKey || b === pointKey) lines.delete(lk);
+      }
+      normalizeLines();
+    }
+
+    function drawBoardBase(targetCtx, targetCanvas = canvas) {
+      const { w, h, pad, step } = getBoardMetric(targetCanvas);
+      targetCtx.clearRect(0, 0, w, h);
+      targetCtx.fillStyle = "#fff";
+      targetCtx.fillRect(0, 0, w, h);
+      targetCtx.strokeStyle = "#dce8f8";
+      targetCtx.lineWidth = 1;
+      for (let i = 0; i < COORD_COUNT; i++) {
+        const p = pad + i * step;
+        targetCtx.beginPath(); targetCtx.moveTo(pad, p); targetCtx.lineTo(w - pad, p); targetCtx.stroke();
+        targetCtx.beginPath(); targetCtx.moveTo(p, pad); targetCtx.lineTo(p, h - pad); targetCtx.stroke();
+      }
+      targetCtx.strokeStyle = "#4f76a7";
+      targetCtx.lineWidth = 2;
+      targetCtx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+      targetCtx.fillStyle = "#5f7fa9";
+      targetCtx.font = "12px sans-serif";
+      for (let i = 0; i < COORD_COUNT; i += 5) {
+        const px = pad + i * step;
+        const py = h - pad - i * step;
+        targetCtx.fillText(String(i), px - 3, h - pad + 16);
+        targetCtx.fillText(String(i), pad - 24, py + 4);
+      }
+    }
+    function drawScene(targetCtx, targetCanvas, pointSet, lineSet, selectedSet = null, overlay = null) {
+      drawBoardBase(targetCtx, targetCanvas);
+      if (overlay && overlay.preShape) {
+        const ghost = overlay.preShape;
+        targetCtx.strokeStyle = "#6f83a3";
+        targetCtx.lineWidth = 2;
+        targetCtx.setLineDash([8, 6]);
+        for (const lk of ghost.lines || []) {
+          const { a, b } = parseLine(lk);
+          const pa = parsePoint(a);
+          const pb = parsePoint(b);
+          const p1 = coordToCanvas(pa.x, pa.y, targetCanvas);
+          const p2 = coordToCanvas(pb.x, pb.y, targetCanvas);
+          targetCtx.beginPath();
+          targetCtx.moveTo(p1.cx, p1.cy);
+          targetCtx.lineTo(p2.cx, p2.cy);
+          targetCtx.stroke();
+        }
+        targetCtx.setLineDash([]);
+      }
+      if (overlay && overlay.trails && overlay.trails.length) {
+        const color = MOTION_COLORS[overlay.type] || "#f1c40f";
+        targetCtx.strokeStyle = color;
+        targetCtx.lineWidth = 3;
+        for (const tr of overlay.trails) {
+          if (overlay.type === "rotate" && overlay.center && overlay.params) {
+            const total = (overlay.params.angle || 0) * Math.PI / 180;
+            const cx = overlay.center.x;
+            const cy = overlay.center.y;
+            const sx = tr.from.x - cx;
+            const sy = tr.from.y - cy;
+            const steps = Math.max(16, Math.floor(Math.abs(total) / (Math.PI / 24)));
+            targetCtx.beginPath();
+            for (let i = 0; i <= steps; i++) {
+              const t = i / steps;
+              const a = total * t;
+              const rx = cx + sx * Math.cos(a) - sy * Math.sin(a);
+              const ry = cy + sx * Math.sin(a) + sy * Math.cos(a);
+              const pp = coordToCanvas(rx, ry, targetCanvas);
+              if (i === 0) targetCtx.moveTo(pp.cx, pp.cy);
+              else targetCtx.lineTo(pp.cx, pp.cy);
+            }
+            targetCtx.stroke();
+          } else {
+            const p1 = coordToCanvas(tr.from.x, tr.from.y, targetCanvas);
+            const p2 = coordToCanvas(tr.to.x, tr.to.y, targetCanvas);
+            targetCtx.beginPath();
+            targetCtx.moveTo(p1.cx, p1.cy);
+            targetCtx.lineTo(p2.cx, p2.cy);
+            targetCtx.stroke();
+          }
+          targetCtx.beginPath();
+          targetCtx.fillStyle = color;
+          const endPoint = coordToCanvas(tr.to.x, tr.to.y, targetCanvas);
+          targetCtx.arc(endPoint.cx, endPoint.cy, 2.6, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      }
+      if (overlay && overlay.type === "rotate" && overlay.center) {
+        const c = coordToCanvas(overlay.center.x, overlay.center.y, targetCanvas);
+        const color = MOTION_COLORS.rotate;
+        targetCtx.strokeStyle = color;
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.arc(c.cx, c.cy, 8, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.moveTo(c.cx - 8, c.cy);
+        targetCtx.lineTo(c.cx + 8, c.cy);
+        targetCtx.moveTo(c.cx, c.cy - 8);
+        targetCtx.lineTo(c.cx, c.cy + 8);
+        targetCtx.stroke();
+      }
+      if (overlay && overlay.type === "mirror" && overlay.axis) {
+        const { dir, k } = overlay.axis;
+        const { w, h, pad } = getBoardMetric(targetCanvas);
+        const color = MOTION_COLORS.mirror;
+        targetCtx.strokeStyle = color;
+        targetCtx.lineWidth = 2;
+        targetCtx.setLineDash([8, 6]);
+        targetCtx.beginPath();
+        if (dir === "x") {
+          const p = coordToCanvas(k, 0, targetCanvas);
+          targetCtx.moveTo(p.cx, pad);
+          targetCtx.lineTo(p.cx, h - pad);
+        } else {
+          const p = coordToCanvas(0, k, targetCanvas);
+          targetCtx.moveTo(pad, p.cy);
+          targetCtx.lineTo(w - pad, p.cy);
+        }
+        targetCtx.stroke();
+        targetCtx.setLineDash([]);
+      }
+      for (const lk of lineSet) {
+        const { a, b } = parseLine(lk);
+        const pa = parsePoint(a);
+        const pb = parsePoint(b);
+        targetCtx.strokeStyle = selectedSet && selectedSet.has(a) && selectedSet.has(b) ? "#d64141" : "#2d77f8";
+        targetCtx.lineWidth = 3;
+        const p1 = coordToCanvas(pa.x, pa.y, targetCanvas);
+        const p2 = coordToCanvas(pb.x, pb.y, targetCanvas);
+        targetCtx.beginPath();
+        targetCtx.moveTo(p1.cx, p1.cy);
+        targetCtx.lineTo(p2.cx, p2.cy);
+        targetCtx.stroke();
+      }
+      for (const pk of pointSet) {
+        const p = parsePoint(pk);
+        const cp = coordToCanvas(p.x, p.y, targetCanvas);
+        targetCtx.beginPath();
+        const isSelectedPoint = selectedSet && selectedSet.has(pk);
+        targetCtx.fillStyle = isSelectedPoint ? "#c0392b" : "#113d78";
+        targetCtx.arc(cp.cx, cp.cy, 4.3, 0, Math.PI * 2);
+        targetCtx.fill();
+        if (isSelectedPoint && mode === "select") {
+          targetCtx.fillStyle = "#8b1e1e";
+          targetCtx.font = "12px sans-serif";
+          targetCtx.fillText(`(${p.x},${p.y})`, cp.cx + 6, cp.cy - 6);
+        }
+      }
+    }
+    function drawRoundRect(targetCtx, x, y, w, h, r) {
+      targetCtx.beginPath();
+      targetCtx.moveTo(x + r, y);
+      targetCtx.arcTo(x + w, y, x + w, y + h, r);
+      targetCtx.arcTo(x + w, y + h, x, y + h, r);
+      targetCtx.arcTo(x, y + h, x, y, r);
+      targetCtx.arcTo(x, y, x + w, y, r);
+      targetCtx.closePath();
+    }
+    function drawMoveButtons(targetCtx, targetCanvas) {
+      moveButtonHits = [];
+      const shapes = getShapes();
+      for (const s of shapes) {
+        if (!s.closed) continue;
+        const anchor = coordToCanvas(s.bounds.maxX, s.bounds.maxY, targetCanvas);
+        const w = 24;
+        const h = 18;
+        const x = anchor.cx + 8;
+        const y = anchor.cy - h - 8;
+        drawRoundRect(targetCtx, x, y, w, h, 5);
+        targetCtx.fillStyle = "#16a085";
+        targetCtx.fill();
+        targetCtx.strokeStyle = "#0f7b66";
+        targetCtx.lineWidth = 1.2;
+        targetCtx.stroke();
+        targetCtx.fillStyle = "#ffffff";
+        targetCtx.font = "12px sans-serif";
+        targetCtx.fillText("移", x + 7, y + 13);
+        moveButtonHits.push({ x, y, w, h, shapeId: s.id });
+      }
+    }
+    function hitMoveButton(px, py) {
+      for (const hit of moveButtonHits) {
+        if (px >= hit.x && px <= hit.x + hit.w && py >= hit.y && py <= hit.y + hit.h) return hit;
+      }
+      return null;
+    }
+    function draw() {
+      const selectedPointKeys = new Set();
+      for (const s of selectedShapes()) {
+        for (const pk of s.pointKeys) selectedPointKeys.add(pk);
+      }
+      drawScene(ctx, canvas, points, lines, selectedPointKeys.size ? selectedPointKeys : null, motionOverlay);
+      if (mode === "face" && faceDraft.length) {
+        ctx.strokeStyle = "#8e44ad";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        faceDraft.forEach((pk, i) => {
+          const p = parsePoint(pk);
+          const c = coordToCanvas(p.x, p.y, canvas);
+          if (i === 0) ctx.moveTo(c.cx, c.cy);
+          else ctx.lineTo(c.cx, c.cy);
+        });
+        if (faceDraft.length >= 3) {
+          const fp = parsePoint(faceDraft[0]);
+          const fc = coordToCanvas(fp.x, fp.y, canvas);
+          ctx.lineTo(fc.cx, fc.cy);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      drawMoveButtons(ctx, canvas);
+      if (hover) {
+        const p = coordToCanvas(hover.x, hover.y, canvas);
+        ctx.beginPath();
+        ctx.strokeStyle = "#f39c12";
+        ctx.lineWidth = 2;
+        ctx.arc(p.cx, p.cy, 7.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function onPointModeClick(pointKey) {
+      pushHistory();
+      clearMotionOverlay();
+      faceDraft = [];
+      if (points.has(pointKey)) {
+        deletePoint(pointKey);
+        setStatus(`已删除点 ${pointKey}。${geometrySummary()}`);
+      } else {
+        points.add(pointKey);
+        refreshSelectionInfo();
+        setStatus(`已添加点 ${pointKey}。${geometrySummary()}`);
+      }
+    }
+    function onLineModeClick(pointKey) {
+      clearMotionOverlay();
+      faceDraft = [];
+      if (!points.has(pointKey)) {
+        setStatus("线模式只能使用已有点，请先在点模式中添加该点。");
+        return;
+      }
+      if (!lineDraftStart) {
+        lineDraftStart = pointKey;
+        refreshDraftInfo();
+        setStatus(`线草稿起点：${pointKey}`);
+        return;
+      }
+      if (lineDraftStart === pointKey) {
+        lineDraftStart = null;
+        refreshDraftInfo();
+        setStatus("线草稿已取消。");
+        return;
+      }
+      const lk = lineKey(lineDraftStart, pointKey);
+      pushHistory();
+      if (lines.has(lk)) {
+        lines.delete(lk);
+        setStatus(`已删除线段 ${lineDraftStart} - ${pointKey}。${geometrySummary()}`);
+      } else {
+        lines.add(lk);
+        setStatus(`已添加线段 ${lineDraftStart} - ${pointKey}。${geometrySummary()}`);
+      }
+      lineDraftStart = null;
+      normalizeLines();
+      refreshDraftInfo();
+    }
+    function onFaceModeClick(pointKey) {
+      clearMotionOverlay();
+      if (!points.has(pointKey)) {
+        setStatus("构面模式只能点击已有点。");
+        return;
+      }
+      if (faceDraft.includes(pointKey)) {
+        setStatus("每个点只需要点击一次，不能重复。");
+        return;
+      }
+      pushHistory();
+      faceDraft.push(pointKey);
+      refreshDraftInfo();
+      setStatus(`已加入构面点 ${pointKey}。`);
+    }
+    function finishFaceDraft() {
+      if (faceDraft.length < 3) {
+        setStatus("构面至少需要 3 个点。");
+        return;
+      }
+      pushHistory();
+      for (let i = 0; i < faceDraft.length; i++) {
+        const a = faceDraft[i];
+        const b = faceDraft[(i + 1) % faceDraft.length];
+        if (a !== b) lines.add(lineKey(a, b));
+      }
+      normalizeLines();
+      const cnt = faceDraft.length;
+      faceDraft = [];
+      refreshDraftInfo();
+      draw();
+      setStatus(`构面完成：${cnt} 个点已首尾闭合为封闭图形。`);
+    }
+    function onSelectModeClick(pointKey) {
+      if (!points.has(pointKey)) {
+        setStatus("请点击图形上的已有点来选中图形。");
+        return;
+      }
+      const shapes = getShapes();
+      const hit = shapes.find((s) => s.pointKeys.has(pointKey));
+      if (!hit) {
+        setStatus("未命中图形。");
+        return;
+      }
+      if (selectedShapeIds.has(hit.id)) selectedShapeIds.delete(hit.id);
+      else selectedShapeIds.add(hit.id);
+      refreshSelectionInfo();
+      setStatus(selectedShapeIds.has(hit.id)
+        ? `已加入选中：点${hit.pointKeys.size} 线${hit.lineKeys.size}。`
+        : "已取消该图形选中。");
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      const { px, py } = mouseCanvasPos(e);
+      const hit = hitMoveButton(px, py);
+      if (!hit) return;
+      const start = canvasToCoordFloat(px, py);
+      setSingleSelection(hit.shapeId);
+      refreshSelectionInfo();
+      dragState = {
+        shapeId: hit.shapeId,
+        start,
+        baseState: snapshotState(),
+        lastDx: 0,
+        lastDy: 0,
+        didMove: false
+      };
+      suppressClick = true;
+      setStatus("拖拽中：松开鼠标后完成自由移动。");
+    });
+    canvas.addEventListener("mousemove", (e) => {
+      const { px, py } = mouseCanvasPos(e);
+      if (dragState) {
+        const cur = canvasToCoordFloat(px, py);
+        const dx = Math.round(cur.x - dragState.start.x);
+        const dy = Math.round(cur.y - dragState.start.y);
+        if (dx !== dragState.lastDx || dy !== dragState.lastDy) {
+          if (!dragState.didMove && (dx !== 0 || dy !== 0)) {
+            pushHistory();
+            dragState.didMove = true;
+          }
+          restoreState(dragState.baseState);
+          setSingleSelection(dragState.shapeId);
+          if (dx !== 0 || dy !== 0) {
+            applyTransformToSelected(
+              { type: "translate", dx, dy },
+              `自由移动(dx=${dx}, dy=${dy})`,
+              { skipHistory: true, silent: true, shapeIdsOverride: [dragState.shapeId] }
+            );
+          }
+          dragState.lastDx = dx;
+          dragState.lastDy = dy;
+          draw();
+        }
+        return;
+      }
+      hover = canvasToCoord(px, py);
+      coordInfo.textContent = hover ? `当前坐标：(${hover.x}, ${hover.y})` : "当前坐标：无";
+      draw();
+    });
+    canvas.addEventListener("mouseup", () => {
+      if (!dragState) return;
+      const { lastDx, lastDy, didMove } = dragState;
+      dragState = null;
+      if (didMove) {
+        setStatus(`自由移动完成：dx=${lastDx}, dy=${lastDy}。`);
+      } else {
+        setStatus("未发生移动。");
+      }
+      draw();
+      setTimeout(() => { suppressClick = false; }, 0);
+    });
+    canvas.addEventListener("mouseleave", () => {
+      if (dragState) {
+        dragState = null;
+        draw();
+      }
+    });
+    canvas.addEventListener("click", (e) => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      const { px, py } = mouseCanvasPos(e);
+      const c = canvasToCoord(px, py);
+      if (!c) {
+        setStatus("请点击坐标点附近位置。");
+        return;
+      }
+      const pk = keyOf(c.x, c.y);
+      if (mode === "point") onPointModeClick(pk);
+      if (mode === "line") onLineModeClick(pk);
+      if (mode === "face") onFaceModeClick(pk);
+      if (mode === "select") onSelectModeClick(pk);
+      draw();
+    });
+
+    function transformPoint(x, y, action) {
+      if (action.type === "translate") return { x: x + action.dx, y: y + action.dy };
+      if (action.type === "rotate") {
+        const rx = x - action.cx;
+        const ry = y - action.cy;
+        if (action.angle === 90) return { x: Math.round(action.cx - ry), y: Math.round(action.cy + rx) };
+        if (action.angle === 180) return { x: Math.round(action.cx - rx), y: Math.round(action.cy - ry) };
+        return { x: Math.round(action.cx + ry), y: Math.round(action.cy - rx) };
+      }
+      if (action.dir === "x") return { x: Math.round(2 * action.k - x), y };
+      return { x, y: Math.round(2 * action.k - y) };
+    }
+    function applyTransformToSelected(action, title, options = {}) {
+      const skipHistory = !!options.skipHistory;
+      const silent = !!options.silent;
+      const overrideIds = options.shapeIdsOverride || null;
+      const ids = overrideIds ? [...overrideIds] : [...selectedShapeIds];
+      const shapeMap = new Map(getShapes().map((s) => [s.id, s]));
+      const targetShapes = ids.map((id) => shapeMap.get(id)).filter(Boolean);
+      if (!targetShapes.length) {
+        if (!silent) setStatus("请先在选中模式中选中一个图形，再执行运动操作。");
+        return;
+      }
+      if (!skipHistory) pushHistory();
+      const selectedPoints = new Set();
+      const selectedLines = new Set();
+      for (const shp of targetShapes) {
+        for (const pk of shp.pointKeys) selectedPoints.add(pk);
+        for (const lk of shp.lineKeys) selectedLines.add(lk);
+      }
+      const preShape = {
+        points: [...selectedPoints],
+        lines: [...selectedLines]
+      };
+      const map = new Map();
+      let clipped = 0;
+      const trails = [];
+      for (const pk of selectedPoints) {
+        const p = parsePoint(pk);
+        const n = transformPoint(p.x, p.y, action);
+        trails.push({ from: { x: p.x, y: p.y }, to: { x: n.x, y: n.y } });
+        if (inside(n.x, n.y)) map.set(pk, keyOf(n.x, n.y));
+        else { map.set(pk, null); clipped++; }
+      }
+
+      const nextPoints = new Set([...points].filter((pk) => !selectedPoints.has(pk)));
+      for (const pk of selectedPoints) {
+        const nk = map.get(pk);
+        if (nk) nextPoints.add(nk);
+      }
+
+      const nextLines = new Set();
+      for (const lk of lines) {
+        const { a, b } = parseLine(lk);
+        const aSel = selectedPoints.has(a);
+        const bSel = selectedPoints.has(b);
+        if (!aSel && !bSel) {
+          nextLines.add(lineKey(a, b));
+          continue;
+        }
+        const na = map.get(a);
+        const nb = map.get(b);
+        if (na && nb && na !== nb) nextLines.add(lineKey(na, nb));
+      }
+
+      points.clear();
+      nextPoints.forEach((k) => points.add(k));
+      lines.clear();
+      nextLines.forEach((k) => lines.add(k));
+      faceDraft = [];
+      normalizeLines();
+
+      setMotionOverlay(action, trails, preShape);
+
+      const mappedKeys = [...map.values()].filter(Boolean);
+      selectedShapeIds.clear();
+      if (mappedKeys.length) {
+        const shapes = getShapes();
+        for (const s of shapes) {
+          if (mappedKeys.some((k) => s.pointKeys.has(k))) selectedShapeIds.add(s.id);
+        }
+      }
+      refreshSelectionInfo();
+      refreshDraftInfo();
+      draw();
+      if (!silent) {
+        setStatus(`${title} 完成，仅作用于选中图形。` + (clipped ? ` 超界舍弃点 ${clipped} 个。` : ` ${geometrySummary()}`));
+      }
+    }
+
+    document.getElementById("modePointBtn").addEventListener("click", () => setMode("point"));
+    document.getElementById("modeLineBtn").addEventListener("click", () => setMode("line"));
+    document.getElementById("modeFaceBtn").addEventListener("click", () => setMode("face"));
+    document.getElementById("modeSelectBtn").addEventListener("click", () => setMode("select"));
+    document.getElementById("finishFaceBtn").addEventListener("click", () => finishFaceDraft());
+    document.getElementById("undoBtn").addEventListener("click", () => undoLastStep());
+    document.getElementById("clearSelectionBtn").addEventListener("click", () => {
+      pushHistory();
+      selectedShapeIds.clear();
+      refreshSelectionInfo();
+      draw();
+      setStatus("已清除图形选中。");
+    });
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      pushHistory();
+      points.clear();
+      lines.clear();
+      selectedShapeIds.clear();
+      lineDraftStart = null;
+      faceDraft = [];
+      clearMotionOverlay();
+      refreshDraftInfo();
+      refreshSelectionInfo();
+      draw();
+      setStatus("已清空点线。");
+    });
+    document.getElementById("fillDemoBtn").addEventListener("click", () => {
+      pushHistory();
+      points.clear();
+      lines.clear();
+      clearMotionOverlay();
+      ["3,4", "7,4", "7,8", "3,8", "12,4", "15,7", "12,10"].forEach((k) => points.add(k));
+      [["3,4", "7,4"], ["7,4", "7,8"], ["7,8", "3,8"], ["3,8", "3,4"], ["12,4", "15,7"], ["15,7", "12,10"], ["12,10", "12,4"]]
+        .forEach(([a, b]) => lines.add(lineKey(a, b)));
+      normalizeLines();
+      selectedShapeIds.clear();
+      lineDraftStart = null;
+      faceDraft = [];
+      refreshDraftInfo();
+      refreshSelectionInfo();
+      draw();
+      setStatus("已加载示例（2个图形，可切到选中模式点选）。");
+    });
+
+    document.getElementById("translateBtn").addEventListener("click", () => {
+      const dx = Number(document.getElementById("dx").value || 0);
+      const dy = Number(document.getElementById("dy").value || 0);
+      applyTransformToSelected({ type: "translate", dx, dy }, `平移(dx=${dx}, dy=${dy})`);
+    });
+    document.getElementById("rotateBtn").addEventListener("click", () => {
+      const angle = Number(document.getElementById("angle").value);
+      const cx = Number(document.getElementById("cx").value);
+      const cy = Number(document.getElementById("cy").value);
+      applyTransformToSelected({ type: "rotate", angle, cx, cy }, `旋转(${angle}°, 中心=(${cx},${cy}))`);
+    });
+    document.getElementById("mirrorBtn").addEventListener("click", () => {
+      const dir = document.getElementById("axisDir").value;
+      const k = Number(document.getElementById("axisK").value);
+      const axisText = dir === "x" ? `x=${k}` : `y=${k}`;
+      applyTransformToSelected({ type: "mirror", dir, k }, `轴对称(关于 ${axisText})`);
+    });
+
+    function snapshotByShape() {
+      const shapes = getShapes();
+      const imgs = [];
+      for (const s of shapes) {
+        const off = document.createElement("canvas");
+        off.width = canvas.width;
+        off.height = canvas.height;
+        const octx = off.getContext("2d");
+        drawScene(octx, off, s.pointKeys, s.lineKeys, null, null);
+        imgs.push(off.toDataURL("image/png"));
+      }
+      return imgs;
+    }
+    function loadWorks() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+    function saveWorks(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+    function renderWorks() {
+      const works = loadWorks();
+      if (!works.length) {
+        savedList.innerHTML = "<div style='color:#5f7fa9;padding:6px;'>暂无作品，先保存一个吧。</div>";
+        return;
+      }
+      savedList.innerHTML = works.map((w, i) => `
+        <div class="saved-item">
+          <div class="saved-title">${w.name}</div>
+          <div style="font-size:12px;color:#6686b1;">${w.time} · 点${(w.points || []).length} 线${(w.lines || []).length} 图形图${(w.images || []).length}</div>
+          <div class="thumbs">${(w.images || []).map((src, idx) => `<img src="${src}" alt="图形${idx + 1}" />`).join("")}</div>
+          <div class="row" style="margin:4px 0 0;">
+            <button data-load="${i}" class="secondary">载入</button>
+            <button data-del="${i}" class="warn">删除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("saveWorkBtn").addEventListener("click", () => {
+      if (!points.size) {
+        setStatus("当前作品为空，请先建构图形。");
+        return;
+      }
+      const nameInput = document.getElementById("workName");
+      const name = nameInput.value.trim() || `学生作品-${new Date().toLocaleTimeString()}`;
+      const works = loadWorks();
+      works.unshift({
+        name,
+        points: [...points],
+        lines: [...lines],
+        images: snapshotByShape(),
+        time: new Date().toLocaleString()
+      });
+      saveWorks(works.slice(0, 30));
+      renderWorks();
+      setStatus(`作品《${name}》已发布并保存（已保存所有图形图片）。`);
+      nameInput.value = "";
+    });
+
+    savedList.addEventListener("click", (e) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return;
+      const works = loadWorks();
+      if (t.dataset.load !== undefined) {
+        pushHistory();
+        const i = Number(t.dataset.load);
+        const w = works[i];
+        if (!w) return;
+        points.clear();
+        lines.clear();
+        (w.points || []).forEach((k) => points.add(k));
+        (w.lines || []).forEach((k) => {
+          const info = parseLine(k);
+          lines.add(lineKey(info.a, info.b));
+        });
+        normalizeLines();
+        selectedShapeIds.clear();
+        lineDraftStart = null;
+        faceDraft = [];
+        clearMotionOverlay();
+        refreshDraftInfo();
+        refreshSelectionInfo();
+        draw();
+        setStatus(`已载入作品《${w.name}》。${geometrySummary()}`);
+      }
+      if (t.dataset.del !== undefined) {
+        pushHistory();
+        const i = Number(t.dataset.del);
+        const w = works[i];
+        works.splice(i, 1);
+        saveWorks(works);
+        renderWorks();
+        setStatus(`已删除作品《${w ? w.name : ""}》。`);
+      }
+    });
+
+    setMode("point");
+    refreshSelectionInfo();
+    renderWorks();
+    draw();
+  </script>
+</body>
+</html>

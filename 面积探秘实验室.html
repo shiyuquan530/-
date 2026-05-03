@@ -1,0 +1,1922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>面积和面积单位互动板</title>
+  <style>
+    :root {
+      --bg: #d5efef;
+      --card: #fdf7df;
+      --line: #8ac6c6;
+      --accent: #f39b3d;
+      --accent-dark: #ce7b1c;
+      --ink: #184463;
+      --grid-size: 32px;
+      --canvas-cols: 24;
+      --canvas-rows: 15;
+      --canvas-width: 768px;
+      --canvas-height: 480px;
+      --theme-header: #6fb3d3;
+      --theme-header-border: #4a9abb;
+      --theme-app-border: #7cbec0;
+      --theme-app-bg: #eef8f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at 15% 10%, #f2fffe 0%, transparent 45%),
+        linear-gradient(180deg, #9ad3dd, #dff6f5 45%, #d4efef);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    .app {
+      width: min(1260px, 100%);
+      margin: 0 auto;
+      border: 3px solid var(--theme-app-border);
+      border-radius: 22px;
+      background: var(--theme-app-bg);
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(24, 68, 99, 0.15);
+    }
+
+    header {
+      background: var(--theme-header);
+      border-bottom: 4px solid var(--theme-header-border);
+      padding: 12px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      color: #ffecc7;
+      text-shadow: 0 2px 0 #9f5000, 0 0 10px rgba(255, 140, 0, 0.4);
+      letter-spacing: 2px;
+      line-height: 1.2;
+    }
+
+    .title-main {
+      display: block;
+      font-size: clamp(24px, 3.4vw, 40px);
+    }
+
+    .title-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: clamp(18px, 2.5vw, 30px);
+    }
+
+    .main {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 10px;
+      padding: 10px;
+      min-height: 78vh;
+    }
+
+    .side {
+      background: var(--card);
+      border: 2px solid #b9ddd4;
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .block {
+      border: 2px dashed #b9d9cd;
+      border-radius: 12px;
+      padding: 10px;
+      background: #fffef8;
+    }
+
+    .block h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #1f5e7f;
+    }
+
+    .tool-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .tool-row + .tool-row {
+      margin-top: 10px;
+    }
+
+    .level-2-only {
+      display: none;
+    }
+
+    body.level-2 .level-1-only {
+      display: none;
+    }
+
+    body.level-2 .level-2-only {
+      display: block;
+    }
+
+    body.level-1 {
+      --theme-header: #6fb3d3;
+      --theme-header-border: #4a9abb;
+      --theme-app-border: #7cbec0;
+      --theme-app-bg: #eef8f7;
+    }
+
+    body.level-2 {
+      --theme-header: #f0a95f;
+      --theme-header-border: #d48635;
+      --theme-app-border: #e3aa67;
+      --theme-app-bg: #fff7e7;
+    }
+
+    .shape-btn {
+      position: relative;
+      width: 100%;
+      height: 54px;
+      border-radius: 10px;
+      border: 2px solid #8ec6cc;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 11px;
+      color: #2f6380;
+      touch-action: none;
+      user-select: none;
+      transition: transform 0.12s ease;
+    }
+
+    .shape-btn:active { transform: scale(0.96); }
+
+    .shape-icon {
+      width: 30px;
+      height: 30px;
+      pointer-events: none;
+    }
+
+    .shape-icon.square {
+      background: linear-gradient(160deg, #72baf2 0%, #539fdf 100%);
+      border: 3px solid #2f6ea1;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 1px #a7d6fb;
+    }
+
+    .shape-icon.square-2x2 {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(160deg, #4d9fe3 0%, #2b74b7 100%);
+      border: 3px solid #1f5686;
+      border-radius: 0;
+      box-shadow:
+        inset 0 0 0 1px #97c9f2,
+        inset 16px 0 0 -15px rgba(18, 64, 102, 0.7),
+        inset 0 16px 0 -15px rgba(18, 64, 102, 0.7);
+    }
+
+    .shape-icon.circle {
+      width: 40px;
+      height: 40px;
+      background: #f5de65;
+      border: 3px solid #b88d27;
+      border-radius: 50%;
+    }
+
+    .shape-icon.triangle-up {
+      width: 34px;
+      height: 34px;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,8 92,92 8,92' fill='%23ff7050' stroke='%237a241b' stroke-width='10' stroke-linejoin='round'/></svg>");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+    }
+
+    .shape-icon.triangle-down {
+      width: 34px;
+      height: 34px;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='8,8 92,8 50,92' fill='%23ff7050' stroke='%237a241b' stroke-width='10' stroke-linejoin='round'/></svg>");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+    }
+
+    .shape-icon.ruler-h {
+      width: 44px;
+      height: 14px;
+      border: 2px solid #b4822d;
+      background:
+        repeating-linear-gradient(
+          to right,
+          transparent 0,
+          transparent 3px,
+          #7c5720 3px,
+          #7c5720 4px
+        ),
+        linear-gradient(180deg, #ffe4a8, #f8c86f);
+      border-radius: 3px;
+    }
+
+    .shape-icon.ruler-v {
+      width: 14px;
+      height: 44px;
+      border: 2px solid #b4822d;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 3px,
+          #7c5720 3px,
+          #7c5720 4px
+        ),
+        linear-gradient(180deg, #ffe4a8, #f8c86f);
+      border-radius: 3px;
+    }
+
+    .rect-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    button,
+    .mini-input button {
+      border: 0;
+      border-radius: 999px;
+      background: #78cfc2;
+      color: #11425f;
+      font-weight: 700;
+      padding: 7px 8px;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .mini-input {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-input input {
+      width: 60px;
+      padding: 6px;
+      border-radius: 8px;
+      border: 1px solid #9dc9c8;
+      font-size: 16px;
+    }
+
+    .ops {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .danger {
+      background: #f29c64;
+      color: #6b2700;
+    }
+
+    .undo {
+      background: #b39de8;
+      color: #3b2764;
+    }
+
+    .trash-zone {
+      margin-top: 0;
+      border: 2px dashed #d18b5d;
+      border-radius: 12px;
+      background: #fff2e7;
+      color: #6a320f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 8px;
+      font-weight: 700;
+      user-select: none;
+      grid-column: 1 / -1;
+    }
+
+    .trash-zone.hot {
+      background: #ffd5ba;
+      border-color: #be5e1f;
+    }
+
+    .workspace {
+      background: #effaf7;
+      border: 2px solid #abd6d4;
+      border-radius: 24px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .board-scroll {
+      flex: 1;
+      padding: 6px;
+      overflow: auto;
+    }
+
+    .board-wrap {
+      position: relative;
+      box-sizing: content-box;
+      border: 2px solid #b7d8d9;
+      border-radius: 18px;
+      background: #fff;
+      width: var(--canvas-width);
+      height: var(--canvas-height);
+      min-width: var(--canvas-width);
+      min-height: var(--canvas-height);
+      flex: none;
+      overflow: hidden;
+    }
+
+    .board {
+      position: absolute;
+      inset: 0;
+      touch-action: none;
+    }
+
+    .piece {
+      position: absolute;
+      width: var(--grid-size);
+      height: var(--grid-size);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      transition: none;
+      z-index: 12;
+    }
+
+    .piece.dragging {
+      cursor: grabbing;
+      z-index: 40;
+      opacity: 0.9;
+      transition: none;
+    }
+
+    .piece.square,
+    .piece.square-2x2 {
+      background: linear-gradient(160deg, #72baf2 0%, #539fdf 100%);
+      border: 2px solid #2b6798;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 1px #98cef9;
+    }
+
+    .piece.circle {
+      background: #f5de65;
+      border: 3px solid #b88d27;
+      border-radius: 50%;
+    }
+
+    .piece.triangle-up,
+    .drag-ghost.triangle-up {
+      width: var(--grid-size);
+      height: var(--grid-size);
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,8 92,92 8,92' fill='%23ff7050' stroke='%237a241b' stroke-width='10' stroke-linejoin='round'/></svg>");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+      border: 0;
+      border-radius: 0;
+    }
+
+    .piece.ruler-h,
+    .piece.ruler-v,
+    .drag-ghost.ruler-h,
+    .drag-ghost.ruler-v {
+      border: 0;
+      border-radius: 0;
+      background: linear-gradient(180deg, #ffe4a8, #f8c86f);
+      box-shadow: inset 0 0 0 2px #b4822d;
+      overflow: hidden;
+      z-index: 30;
+    }
+
+    .ruler-mark {
+      position: absolute;
+      background: #7c5720;
+      pointer-events: none;
+    }
+
+    .ruler-label {
+      position: absolute;
+      color: #714c17;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      user-select: none;
+      pointer-events: none;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .piece.triangle-down,
+    .drag-ghost.triangle-down {
+      width: var(--grid-size);
+      height: var(--grid-size);
+      border: 0;
+      border-radius: 0;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='8,8 92,8 50,92' fill='%23ff7050' stroke='%237a241b' stroke-width='10' stroke-linejoin='round'/></svg>");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+    }
+
+    .big-rect {
+      position: absolute;
+      border: 4px solid var(--accent);
+      box-shadow: inset 0 0 0 1px rgba(255, 200, 120, 0.7);
+      background: rgba(255, 246, 220, 0.45);
+      z-index: 2;
+    }
+
+    .big-rect.active {
+      border-color: #2f91b1;
+      box-shadow: inset 0 0 0 2px rgba(71, 165, 194, 0.65);
+    }
+
+    .big-rect.hidden-border {
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .big-rect.hidden-border.active {
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .rect-move-handle {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #21627e;
+      background: #ffffff;
+      color: #21627e;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      cursor: grab;
+      z-index: 100;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .rect-move-handle:active {
+      cursor: grabbing;
+      transform: scale(0.95);
+    }
+
+    .drag-ghost {
+      position: fixed;
+      width: var(--grid-size);
+      height: var(--grid-size);
+      z-index: 9999;
+      pointer-events: none;
+      opacity: 0.8;
+      transform: translate(-50%, -50%);
+    }
+
+    .drag-ghost.square {
+      background: #5caef1;
+      border: 3px solid #2d6c9d;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px #b7ddfb;
+    }
+
+    .drag-ghost.square-2x2 {
+      background: linear-gradient(160deg, #78bff5 0%, #5caef1 100%);
+      border: 3px solid #2d6c9d;
+      border-radius: 0;
+      box-shadow:
+        inset 0 0 0 1px #b7ddfb,
+        inset 14px 0 0 -13px rgba(26, 84, 126, 0.55),
+        inset 0 14px 0 -13px rgba(26, 84, 126, 0.55);
+    }
+
+    .drag-ghost.circle {
+      background: #f5de65;
+      border: 3px solid #b88d27;
+      border-radius: 50%;
+    }
+
+    .board-controls {
+      border-top: 2px solid #b7d8d9;
+      background: #d0ece8;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f6fff9;
+      border: 2px solid #8ac6bf;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      user-select: none;
+    }
+
+    .toggle input {
+      width: 22px;
+      height: 22px;
+      accent-color: #2f9f95;
+    }
+
+    .tips {
+      margin-left: auto;
+      color: #2a5d66;
+      font-weight: 600;
+      align-self: center;
+    }
+
+    .level-nav {
+      display: flex;
+      justify-content: flex-end;
+      padding: 8px 12px 12px;
+      background: #d0ece8;
+      border-top: 2px solid #b7d8d9;
+    }
+
+    .next-level {
+      background: #f39b3d;
+      color: #fff;
+      min-width: 104px;
+    }
+
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 24, 40, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+    }
+
+    .modal-mask.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(420px, calc(100% - 28px));
+      background: #fffaf1;
+      border: 3px solid #e4b574;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: #7d470f;
+    }
+
+    .modal-desc {
+      margin: 0 0 12px;
+      font-size: 16px;
+      color: #4c4b47;
+      line-height: 1.5;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn-cancel {
+      background: #9fb0c0;
+      color: #113454;
+    }
+
+    @media (max-width: 980px) {
+      .main {
+        grid-template-columns: 1fr;
+      }
+
+      .tips {
+        width: 100%;
+        margin-left: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>
+        <span class="title-main">面积探秘实验室</span>
+        <span id="levelTitle" class="title-sub">第一关：比较长方形和正方形的面积</span>
+      </h1>
+    </header>
+
+    <div class="main">
+      <aside class="side">
+        <section class="block level-1-only">
+          <h2>单位图形</h2>
+          <div class="tool-row">
+            <button class="shape-btn" data-shape="square" aria-label="添加正方形">
+              <span class="shape-icon square"></span>
+            </button>
+            <button class="shape-btn" data-shape="circle" aria-label="添加圆形">
+              <span class="shape-icon circle"></span>
+            </button>
+            <button class="shape-btn" data-shape="triangle-up" aria-label="添加正三角形">
+              <span class="shape-icon triangle-up"></span>
+            </button>
+            <button class="shape-btn" data-shape="square-2x2" aria-label="添加2乘2正方形">
+              <span class="shape-icon square-2x2"></span>
+            </button>
+            <button class="shape-btn" data-shape="triangle-down" aria-label="添加倒三角形">
+              <span class="shape-icon triangle-down"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="block level-2-only">
+          <h2>单位图形</h2>
+          <div class="tool-row">
+            <button class="shape-btn" data-shape="square" aria-label="添加小正方形">
+              <span class="shape-icon square"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="block level-2-only">
+          <h2>其他工具</h2>
+          <div class="tool-row">
+            <button class="shape-btn" data-shape="ruler-h" aria-label="添加横向尺子">
+              <span class="shape-icon ruler-h"></span>
+            </button>
+            <button class="shape-btn" data-shape="ruler-v" aria-label="添加纵向尺子">
+              <span class="shape-icon ruler-v"></span>
+            </button>
+          </div>
+        </section>
+
+        <section class="block">
+          <h2>创建图形</h2>
+          <div class="rect-btns">
+            <button class="rect-preset" data-w="9" data-h="4">长方形</button>
+            <button class="rect-preset level-1-only" data-w="6" data-h="6">正方形</button>
+          </div>
+        </section>
+
+        <section class="block">
+          <h2>操作</h2>
+          <div class="ops">
+            <button id="clearAllPieces" class="danger">清空全部图形</button>
+            <button id="clearSelectedPieces" class="danger">清空当前选中框内图形</button>
+            <button id="toggleSelectedBorder">隐藏当前边框</button>
+            <button id="undo" class="undo">撤回</button>
+            <div id="trashZone" class="trash-zone" aria-label="垃圾桶">
+              <span>🗑</span>
+              <span>拖到这里删除图形/长方形</span>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="workspace">
+        <div class="board-scroll">
+          <div class="board-wrap" id="boardWrap">
+            <div class="board" id="board"></div>
+          </div>
+        </div>
+
+        <div class="board-controls">
+          <label class="toggle">
+            <input id="toggleSnap" type="checkbox" checked />
+            磁力吸附
+          </label>
+          <div class="tips">左侧图形可直接拖入画布；点击图形可自动填充当前选中长方形空位。</div>
+        </div>
+        <div class="level-nav">
+          <button id="nextLevelBtn" class="next-level">下一关</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <div id="levelModal" class="modal-mask" aria-hidden="true">
+    <div class="modal-card">
+      <h3 class="modal-title">提示</h3>
+      <p id="levelModalText" class="modal-desc">确认进入下一关？</p>
+      <div class="modal-actions">
+        <button id="cancelLevelBtn" class="btn-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GRID_SIZE = 32;
+    const BOARD_COLS = 24;
+    const BOARD_ROWS = 15;
+    const BOARD_WIDTH = BOARD_COLS * GRID_SIZE;
+    const BOARD_HEIGHT = BOARD_ROWS * GRID_SIZE;
+    const levelTitle = document.getElementById('levelTitle');
+    const nextLevelBtn = document.getElementById('nextLevelBtn');
+    const board = document.getElementById('board');
+    const toggleSnap = document.getElementById('toggleSnap');
+    const undoBtn = document.getElementById('undo');
+    const clearAllPiecesBtn = document.getElementById('clearAllPieces');
+    const clearSelectedPiecesBtn = document.getElementById('clearSelectedPieces');
+    const toggleSelectedBorderBtn = document.getElementById('toggleSelectedBorder');
+    const trashZone = document.getElementById('trashZone');
+    const levelModal = document.getElementById('levelModal');
+    const levelModalText = document.getElementById('levelModalText');
+    const cancelLevelBtn = document.getElementById('cancelLevelBtn');
+
+    const state = {
+      levelStores: [],
+      rects: [],
+      pieces: [],
+      nextRectId: 1,
+      nextPieceId: 1,
+      activeRectId: null,
+      levelIndex: 0,
+      levelCountdownTimer: null,
+      levelCountdown: 0,
+      history: []
+    };
+
+    const levels = [
+      '第一关：比较长方形和正方形的面积',
+      '第二关：用不同的方法研究长方形的面积'
+    ];
+
+    function createEmptyLevelStore() {
+      return {
+        rects: [],
+        pieces: [],
+        nextRectId: 1,
+        nextPieceId: 1,
+        activeRectId: null,
+        history: []
+      };
+    }
+
+    function cloneStore(store) {
+      return {
+        rects: store.rects.map((r) => ({ ...r })),
+        pieces: store.pieces.map((p) => ({ ...p })),
+        nextRectId: store.nextRectId,
+        nextPieceId: store.nextPieceId,
+        activeRectId: store.activeRectId,
+        history: store.history.map((h) => ({
+          rects: h.rects.map((r) => ({ ...r })),
+          pieces: h.pieces.map((p) => ({ ...p })),
+          nextRectId: h.nextRectId,
+          nextPieceId: h.nextPieceId,
+          activeRectId: h.activeRectId
+        }))
+      };
+    }
+
+    function snapshotCurrentToStore(index) {
+      state.levelStores[index] = cloneStore({
+        rects: state.rects,
+        pieces: state.pieces,
+        nextRectId: state.nextRectId,
+        nextPieceId: state.nextPieceId,
+        activeRectId: state.activeRectId,
+        history: state.history
+      });
+    }
+
+    function loadStoreToCurrent(index) {
+      const store = cloneStore(state.levelStores[index]);
+      state.rects = store.rects;
+      state.pieces = store.pieces;
+      state.nextRectId = store.nextRectId;
+      state.nextPieceId = store.nextPieceId;
+      state.activeRectId = store.activeRectId;
+      state.history = store.history;
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function updateLevelTitle() {
+      levelTitle.textContent = levels[state.levelIndex];
+      nextLevelBtn.textContent = state.levelIndex === levels.length - 1 ? '回到第一关' : '下一关';
+      document.body.classList.toggle('level-1', state.levelIndex === 0);
+      document.body.classList.toggle('level-2', state.levelIndex === 1);
+    }
+
+    function closeLevelModal() {
+      if (state.levelCountdownTimer) {
+        clearInterval(state.levelCountdownTimer);
+        state.levelCountdownTimer = null;
+      }
+      levelModal.classList.remove('show');
+      levelModal.style.display = 'none';
+      levelModal.setAttribute('aria-hidden', 'true');
+    }
+
+    function performLevelSwitch() {
+      snapshotCurrentToStore(state.levelIndex);
+      state.levelIndex = (state.levelIndex + 1) % levels.length;
+      loadStoreToCurrent(state.levelIndex);
+      updateLevelTitle();
+      renderAll();
+      closeLevelModal();
+    }
+
+    function openLevelModal() {
+      closeLevelModal();
+      state.levelCountdown = 5;
+      const targetLabel = state.levelIndex === levels.length - 1 ? '第一关' : '下一关';
+      levelModalText.textContent = `确认进入${targetLabel}？${state.levelCountdown}s 后自动进入`;
+      levelModal.classList.add('show');
+      levelModal.style.display = 'flex';
+      levelModal.setAttribute('aria-hidden', 'false');
+      state.levelCountdownTimer = setInterval(() => {
+        state.levelCountdown -= 1;
+        if (state.levelCountdown <= 0) {
+          performLevelSwitch();
+          return;
+        }
+        levelModalText.textContent = `确认进入${targetLabel}？${state.levelCountdown}s 后自动进入`;
+      }, 1000);
+    }
+
+    function copyState() {
+      return {
+        rects: state.rects.map((r) => ({ ...r })),
+        pieces: state.pieces.map((p) => ({ ...p })),
+        nextRectId: state.nextRectId,
+        nextPieceId: state.nextPieceId,
+        activeRectId: state.activeRectId
+      };
+    }
+
+    function saveSnapshot() {
+      state.history.push(copyState());
+      if (state.history.length > 120) {
+        state.history.shift();
+      }
+    }
+
+    function restoreSnapshot(snapshot) {
+      state.rects = snapshot.rects.map((r) => ({ ...r }));
+      state.pieces = snapshot.pieces.map((p) => ({ ...p }));
+      state.nextRectId = snapshot.nextRectId;
+      state.nextPieceId = snapshot.nextPieceId;
+      state.activeRectId = snapshot.activeRectId;
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function undo() {
+      if (!state.history.length) return;
+      const snapshot = state.history.pop();
+      restoreSnapshot(snapshot);
+    }
+
+    function boardBounds() {
+      return {
+        w: BOARD_WIDTH,
+        h: BOARD_HEIGHT
+      };
+    }
+
+    function snapValue(v, step = GRID_SIZE) {
+      return Math.round(v / step) * step;
+    }
+
+    function shapeMeta(shape) {
+      if (shape === 'circle') {
+        return { width: GRID_SIZE * 2, height: GRID_SIZE * 2, spanX: 2, spanY: 2, requiresRect: true };
+      }
+      if (shape === 'square-2x2') {
+        return { width: GRID_SIZE * 2, height: GRID_SIZE * 2, spanX: 2, spanY: 2, requiresRect: true };
+      }
+      if (shape === 'ruler-h') {
+        return { width: GRID_SIZE * 10, height: GRID_SIZE, spanX: 0, spanY: 0, requiresRect: false };
+      }
+      if (shape === 'ruler-v') {
+        return { width: GRID_SIZE, height: GRID_SIZE * 5, spanX: 0, spanY: 0, requiresRect: false };
+      }
+      return { width: GRID_SIZE, height: GRID_SIZE, spanX: 1, spanY: 1, requiresRect: true };
+    }
+
+    function normalizePoint(x, y, width = GRID_SIZE, height = GRID_SIZE, snapX = GRID_SIZE, snapY = GRID_SIZE) {
+      let nx = x;
+      let ny = y;
+      if (toggleSnap.checked) {
+        nx = snapValue(nx, snapX);
+        ny = snapValue(ny, snapY);
+      }
+      const b = boardBounds();
+      nx = clamp(nx, 0, Math.max(0, b.w - width));
+      ny = clamp(ny, 0, Math.max(0, b.h - height));
+      return { x: nx, y: ny };
+    }
+
+    function snapRulerToRectEdge(piece, point) {
+      if (piece.shape !== 'ruler-h' && piece.shape !== 'ruler-v') {
+        return point;
+      }
+      const threshold = Math.round(GRID_SIZE * 0.65);
+      let best = { ...point };
+      let bestDist = Infinity;
+
+      state.rects.forEach((r) => {
+        const rectLeft = r.x;
+        const rectTop = r.y;
+        const rectRight = r.x + r.w * GRID_SIZE;
+        const rectBottom = r.y + r.h * GRID_SIZE;
+
+        if (piece.shape === 'ruler-h') {
+          const overlap = point.x + piece.width > rectLeft - threshold && point.x < rectRight + threshold;
+          if (!overlap) return;
+          [rectTop - piece.height, rectBottom].forEach((cy) => {
+            const d = Math.abs(point.y - cy);
+            if (d <= threshold && d < bestDist) {
+              bestDist = d;
+              best.y = cy;
+            }
+          });
+        } else {
+          const overlap = point.y + piece.height > rectTop - threshold && point.y < rectBottom + threshold;
+          if (!overlap) return;
+          [rectLeft - piece.width, rectRight].forEach((cx) => {
+            const d = Math.abs(point.x - cx);
+            if (d <= threshold && d < bestDist) {
+              bestDist = d;
+              best.x = cx;
+            }
+          });
+        }
+      });
+
+      if (toggleSnap.checked) {
+        best.x = snapValue(best.x);
+        best.y = snapValue(best.y);
+      }
+      return normalizePoint(best.x, best.y, piece.width || GRID_SIZE, piece.height || GRID_SIZE);
+    }
+
+    function isInTrash(clientX, clientY) {
+      const t = trashZone.getBoundingClientRect();
+      return clientX >= t.left && clientX <= t.right && clientY >= t.top && clientY <= t.bottom;
+    }
+
+    function setTrashHot(clientX, clientY) {
+      trashZone.classList.toggle('hot', isInTrash(clientX, clientY));
+    }
+
+    function clearTrashHot() {
+      trashZone.classList.remove('hot');
+    }
+
+    function rectFromPoint(x, y) {
+      for (let i = state.rects.length - 1; i >= 0; i--) {
+        const r = state.rects[i];
+        if (x >= r.x && x <= r.x + r.w * GRID_SIZE && y >= r.y && y <= r.y + r.h * GRID_SIZE) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    function rectForPiece(piece) {
+      const width = piece.width || GRID_SIZE;
+      const height = piece.height || GRID_SIZE;
+      for (let i = state.rects.length - 1; i >= 0; i--) {
+        const r = state.rects[i];
+        const right = r.x + r.w * GRID_SIZE;
+        const bottom = r.y + r.h * GRID_SIZE;
+        if (piece.x >= r.x && piece.y >= r.y && piece.x + width <= right && piece.y + height <= bottom) {
+          return r.id;
+        }
+      }
+      return null;
+    }
+
+    function pointInsideRect(point, width, height, rect) {
+      const maxX = rect.x + rect.w * GRID_SIZE - width;
+      const maxY = rect.y + rect.h * GRID_SIZE - height;
+      return point.x >= rect.x && point.y >= rect.y && point.x <= maxX && point.y <= maxY;
+    }
+
+    function fitPointInRect(point, width, height, rect, snapX = GRID_SIZE, snapY = GRID_SIZE) {
+      let x = clamp(point.x, rect.x, rect.x + rect.w * GRID_SIZE - width);
+      let y = clamp(point.y, rect.y, rect.y + rect.h * GRID_SIZE - height);
+      if (toggleSnap.checked) {
+        x = snapValue(x, snapX);
+        y = snapValue(y, snapY);
+        x = clamp(x, rect.x, rect.x + rect.w * GRID_SIZE - width);
+        y = clamp(y, rect.y, rect.y + rect.h * GRID_SIZE - height);
+      }
+      return { x, y };
+    }
+
+    function findRectById(id) {
+      return state.rects.find((r) => r.id === id) || null;
+    }
+
+    function findPieceById(id) {
+      return state.pieces.find((p) => p.id === id) || null;
+    }
+
+    function activeRect() {
+      return findRectById(state.activeRectId);
+    }
+
+    function setActiveRect(id) {
+      state.activeRectId = id;
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function occupiedInRect(rectId) {
+      const r = findRectById(rectId);
+      if (!r) return new Set();
+      const set = new Set();
+      state.pieces.forEach((p) => {
+        if (p.rectId !== rectId || !p.requiresRect) return;
+        const col = Math.round((p.x - r.x) / GRID_SIZE);
+        const row = Math.round((p.y - r.y) / GRID_SIZE);
+        const spanX = p.spanX || 1;
+        const spanY = p.spanY || 1;
+        for (let rr = 0; rr < spanY; rr++) {
+          for (let cc = 0; cc < spanX; cc++) {
+            const c = col + cc;
+            const rw = row + rr;
+            if (c >= 0 && c < r.w && rw >= 0 && rw < r.h) {
+              set.add(`${c},${rw}`);
+            }
+          }
+        }
+      });
+      return set;
+    }
+
+    function firstEmptyCellInRect(rectId, spanX = 1, spanY = 1) {
+      const r = findRectById(rectId);
+      if (!r) return null;
+      const occupied = occupiedInRect(rectId);
+      for (let row = 0; row <= r.h - spanY; row++) {
+        for (let col = 0; col <= r.w - spanX; col++) {
+          let ok = true;
+          for (let rr = 0; rr < spanY; rr++) {
+            for (let cc = 0; cc < spanX; cc++) {
+              if (occupied.has(`${col + cc},${row + rr}`)) {
+                ok = false;
+                break;
+              }
+            }
+            if (!ok) break;
+          }
+          if (ok) {
+            return {
+              x: r.x + col * GRID_SIZE,
+              y: r.y + row * GRID_SIZE,
+              rectId: r.id
+            };
+          }
+        }
+      }
+      return null;
+    }
+
+    function addPiece(shape, x, y, preferredRectId = null) {
+      const meta = shapeMeta(shape);
+      let point = normalizePoint(
+        x,
+        y,
+        meta.width,
+        meta.height,
+        meta.snapX || GRID_SIZE,
+        meta.snapY || GRID_SIZE
+      );
+      const id = `p${state.nextPieceId++}`;
+      const p = {
+        id,
+        shape,
+        width: meta.width,
+        height: meta.height,
+        spanX: meta.spanX,
+        spanY: meta.spanY,
+        requiresRect: meta.requiresRect,
+        x: point.x,
+        y: point.y,
+        rectId: null
+      };
+      if (meta.requiresRect && preferredRectId) {
+        const rect = findRectById(preferredRectId);
+        if (!rect) return;
+        const beforeFitX = point.x;
+        const beforeFitY = point.y;
+        point = fitPointInRect(
+          point,
+          meta.width,
+          meta.height,
+          rect,
+          meta.snapX || GRID_SIZE,
+          meta.snapY || GRID_SIZE
+        );
+        if (meta.strictRectFit && (Math.abs(point.x - beforeFitX) > 0.01 || Math.abs(point.y - beforeFitY) > 0.01)) {
+          return;
+        }
+        p.x = point.x;
+        p.y = point.y;
+        if (!pointInsideRect(point, meta.width, meta.height, rect)) return;
+        p.rectId = rect.id;
+      } else if (meta.requiresRect) {
+        p.rectId = rectForPiece(p);
+      } else {
+        p.rectId = null;
+      }
+      if (meta.requiresRect && !p.rectId) return;
+      state.pieces.push(p);
+      renderAll();
+    }
+
+    function addPieceByClick(shape) {
+      const meta = shapeMeta(shape);
+      if (!meta.requiresRect) {
+        const b = boardBounds();
+        const center = normalizePoint(
+          (b.w - meta.width) / 2,
+          (b.h - meta.height) / 2,
+          meta.width,
+          meta.height,
+          meta.snapX || GRID_SIZE,
+          meta.snapY || GRID_SIZE
+        );
+        saveSnapshot();
+        addPiece(shape, center.x, center.y, null);
+        return;
+      }
+      const r = activeRect();
+      if (!r) return;
+      const target = firstEmptyCellInRect(r.id, meta.spanX, meta.spanY);
+      if (!target) return;
+      saveSnapshot();
+      addPiece(shape, target.x, target.y, target.rectId);
+    }
+
+    function bringRectToTop(rectId) {
+      const idx = state.rects.findIndex((r) => r.id === rectId);
+      if (idx < 0) return;
+      const [picked] = state.rects.splice(idx, 1);
+      state.rects.push(picked);
+    }
+
+    function createBigRect(w, h, options = {}) {
+      if (!options.skipHistory) {
+        saveSnapshot();
+      }
+      const id = `r${state.nextRectId++}`;
+      const b = boardBounds();
+      const widthPx = w * GRID_SIZE;
+      const heightPx = h * GRID_SIZE;
+      const offset = (state.rects.length % 6) * GRID_SIZE;
+      const defaultX = GRID_SIZE + offset;
+      const defaultY = GRID_SIZE + offset;
+      const x = clamp(options.x ?? defaultX, 0, Math.max(0, b.w - widthPx));
+      const y = clamp(options.y ?? defaultY, 0, Math.max(0, b.h - heightPx));
+      state.rects.push({ id, w, h, x, y, borderHidden: false });
+      if (options.activate !== false) {
+        state.activeRectId = id;
+      }
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function clearAllPieces() {
+      if (!state.pieces.length) return;
+      saveSnapshot();
+      state.pieces = [];
+      renderAll();
+    }
+
+    function clearSelectedPieces() {
+      if (!state.activeRectId) return;
+      const before = state.pieces.length;
+      saveSnapshot();
+      state.pieces = state.pieces.filter((p) => p.rectId !== state.activeRectId);
+      if (state.pieces.length === before) {
+        state.history.pop();
+        return;
+      }
+      renderAll();
+    }
+
+    function clearAllRects() {
+      if (!state.rects.length) return;
+      saveSnapshot();
+      const removedRectIds = new Set(state.rects.map((r) => r.id));
+      state.rects = [];
+      state.pieces = state.pieces.filter((p) => !removedRectIds.has(p.rectId));
+      state.activeRectId = null;
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function clearSelectedRect() {
+      const target = activeRect();
+      if (!target) return;
+      saveSnapshot();
+      state.rects = state.rects.filter((r) => r.id !== target.id);
+      state.pieces = state.pieces.filter((p) => p.rectId !== target.id);
+      state.activeRectId = state.rects.length ? state.rects[state.rects.length - 1].id : null;
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function toggleSelectedBorder() {
+      const target = activeRect();
+      if (!target) return;
+      saveSnapshot();
+      target.borderHidden = !target.borderHidden;
+      updateBorderButtonText();
+      renderAll();
+    }
+
+    function updateBorderButtonText() {
+      const target = activeRect();
+      if (!target) {
+        toggleSelectedBorderBtn.textContent = '隐藏当前边框';
+        return;
+      }
+      toggleSelectedBorderBtn.textContent = target.borderHidden ? '显示当前边框' : '隐藏当前边框';
+    }
+
+    function renderRect(rect) {
+      const el = document.createElement('div');
+      const activeClass = state.activeRectId === rect.id ? ' active' : '';
+      const hiddenClass = rect.borderHidden ? ' hidden-border' : '';
+      el.className = `big-rect${activeClass}${hiddenClass}`;
+      el.dataset.id = rect.id;
+      el.style.left = `${rect.x}px`;
+      el.style.top = `${rect.y}px`;
+      el.style.width = `${rect.w * GRID_SIZE}px`;
+      el.style.height = `${rect.h * GRID_SIZE}px`;
+      bindRectDrag(el, rect.id);
+      board.appendChild(el);
+
+      const handle = document.createElement('button');
+      handle.className = 'rect-move-handle';
+      handle.type = 'button';
+      handle.textContent = '✥';
+      handle.title = '拖动移动长方形';
+      const handlePos = calcHandlePos(rect);
+      handle.style.left = `${handlePos.x}px`;
+      handle.style.top = `${handlePos.y}px`;
+      bindRectHandleDrag(handle, rect.id);
+      board.appendChild(handle);
+    }
+
+    function calcHandlePos(rect) {
+      const b = boardBounds();
+      const size = 24;
+      const margin = 16;
+      const offset = GRID_SIZE * 1.05;
+      const rawX = rect.x + rect.w * GRID_SIZE + margin;
+      const rawY = rect.y - offset - size;
+      const x = clamp(rawX, 0, Math.max(0, b.w - size));
+      const y = clamp(rawY, 0, Math.max(0, b.h - size));
+      return { x, y };
+    }
+
+    function renderPiece(piece) {
+      const el = document.createElement('div');
+      el.className = `piece ${piece.shape}`;
+      el.dataset.id = piece.id;
+      el.style.width = `${piece.width || GRID_SIZE}px`;
+      el.style.height = `${piece.height || GRID_SIZE}px`;
+      el.style.left = `${piece.x}px`;
+      el.style.top = `${piece.y}px`;
+      if (piece.shape === 'ruler-h' || piece.shape === 'ruler-v') {
+        buildRulerMarks(el, piece);
+      }
+      bindPieceDrag(el, piece.id);
+      board.appendChild(el);
+    }
+
+    function buildRulerMarks(el, piece) {
+      const isH = piece.shape === 'ruler-h';
+      const length = isH ? (piece.width || GRID_SIZE * 10) : (piece.height || GRID_SIZE * 10);
+      const cm = GRID_SIZE;
+      const maxCm = Math.round(length / cm);
+      for (let i = 0; i <= maxCm; i++) {
+        const mark = document.createElement('div');
+        mark.className = 'ruler-mark';
+        const pos = Math.min(i * cm, length - 1);
+        if (isH) {
+          mark.style.left = `${pos}px`;
+          mark.style.top = 'auto';
+          mark.style.bottom = '0';
+          mark.style.width = '1px';
+          mark.style.height = '52%';
+        } else {
+          mark.style.left = '0';
+          mark.style.top = `${pos}px`;
+          mark.style.height = '1px';
+          mark.style.width = '60%';
+        }
+        el.appendChild(mark);
+
+        const label = document.createElement('div');
+        label.className = 'ruler-label';
+        label.textContent = `${i}`;
+        if (isH) {
+          label.style.left = `${Math.max(0, pos)}px`;
+          label.style.top = '4px';
+          label.style.bottom = 'auto';
+          label.style.transform = 'translateX(-50%)';
+        } else {
+          label.style.right = '2px';
+          label.style.top = `${Math.max(0, pos + 2)}px`;
+          label.style.left = 'auto';
+          label.style.textAlign = 'right';
+          label.style.transform = 'none';
+        }
+        el.appendChild(label);
+      }
+    }
+
+    function renderAll() {
+      board.innerHTML = '';
+      state.rects.forEach(renderRect);
+      state.pieces.forEach(renderPiece);
+    }
+
+    function bindPieceDrag(el, pieceId) {
+      let startX = 0;
+      let startY = 0;
+      let baseX = 0;
+      let baseY = 0;
+      let originRectId = null;
+      let rafId = 0;
+      let lastClientX = 0;
+      let lastClientY = 0;
+      let dragging = false;
+      let activePointerId = null;
+
+      el.addEventListener('pointerdown', (evt) => {
+        evt.preventDefault();
+        saveSnapshot();
+        const piece = findPieceById(pieceId);
+        if (!piece) return;
+        bringRectToTop(piece.rectId);
+        el.classList.add('dragging');
+        activePointerId = evt.pointerId;
+        dragging = true;
+        if (typeof el.setPointerCapture === 'function') {
+          try { el.setPointerCapture(evt.pointerId); } catch (_) {}
+        }
+        startX = evt.clientX;
+        startY = evt.clientY;
+        baseX = piece.x;
+        baseY = piece.y;
+        originRectId = piece.rectId;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+      });
+
+      el.addEventListener('pointermove', (evt) => {
+        if (!dragging || evt.pointerId !== activePointerId) return;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          const dx = lastClientX - startX;
+          const dy = lastClientY - startY;
+          const piece = findPieceById(pieceId);
+          if (!piece) return;
+          const meta = shapeMeta(piece.shape);
+          const point = normalizePoint(
+            baseX + dx,
+            baseY + dy,
+            piece.width || GRID_SIZE,
+            piece.height || GRID_SIZE,
+            meta.snapX || GRID_SIZE,
+            meta.snapY || GRID_SIZE
+          );
+          const snapped = snapRulerToRectEdge(piece, point);
+          el.style.left = `${snapped.x}px`;
+          el.style.top = `${snapped.y}px`;
+          setTrashHot(lastClientX, lastClientY);
+        });
+      });
+
+      const finish = (evt) => {
+        if (!dragging || evt.pointerId !== activePointerId) return;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        dragging = false;
+        activePointerId = null;
+        el.classList.remove('dragging');
+        if (typeof el.hasPointerCapture === 'function' && el.hasPointerCapture(evt.pointerId)) {
+          try { el.releasePointerCapture(evt.pointerId); } catch (_) {}
+        }
+        const piece = findPieceById(pieceId);
+        if (!piece) return;
+        if (isInTrash(evt.clientX, evt.clientY)) {
+          state.pieces = state.pieces.filter((p) => p.id !== pieceId);
+          clearTrashHot();
+          renderAll();
+          return;
+        }
+        const meta = shapeMeta(piece.shape);
+        const point = normalizePoint(
+          parseFloat(el.style.left),
+          parseFloat(el.style.top),
+          piece.width || GRID_SIZE,
+          piece.height || GRID_SIZE,
+          meta.snapX || GRID_SIZE,
+          meta.snapY || GRID_SIZE
+        );
+        const snapped = snapRulerToRectEdge(piece, point);
+        piece.x = snapped.x;
+        piece.y = snapped.y;
+        piece.rectId = rectForPiece(piece);
+        if (piece.requiresRect && originRectId && !piece.rectId) {
+          state.pieces = state.pieces.filter((p) => p.id !== pieceId);
+          clearTrashHot();
+          renderAll();
+          return;
+        }
+        if (piece.rectId) {
+          state.activeRectId = piece.rectId;
+          updateBorderButtonText();
+        }
+        clearTrashHot();
+        renderAll();
+      };
+
+      el.addEventListener('pointerup', finish);
+      el.addEventListener('pointercancel', finish);
+      el.addEventListener('lostpointercapture', () => {
+        dragging = false;
+        activePointerId = null;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      });
+    }
+
+    function bindRectDrag(el, rectId) {
+      let startX = 0;
+      let startY = 0;
+      let rectBaseX = 0;
+      let rectBaseY = 0;
+      let pieceBase = [];
+      let rafId = 0;
+      let lastClientX = 0;
+      let lastClientY = 0;
+
+      el.addEventListener('pointerdown', (evt) => {
+        if (evt.target.classList.contains('piece')) return;
+        evt.preventDefault();
+        saveSnapshot();
+        state.activeRectId = rectId;
+        updateBorderButtonText();
+        bringRectToTop(rectId);
+
+        const rect = findRectById(rectId);
+        if (!rect) return;
+        rectBaseX = rect.x;
+        rectBaseY = rect.y;
+        board.appendChild(el);
+
+        pieceBase = state.pieces
+          .filter((p) => p.rectId === rectId)
+          .map((p) => ({
+            id: p.id,
+            x: p.x,
+            y: p.y,
+            el: board.querySelector(`.piece[data-id="${p.id}"]`)
+          }));
+
+        startX = evt.clientX;
+        startY = evt.clientY;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+        el.setPointerCapture(evt.pointerId);
+      });
+
+      el.addEventListener('pointermove', (evt) => {
+        if (!el.hasPointerCapture(evt.pointerId)) return;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          const rect = findRectById(rectId);
+          if (!rect) return;
+
+          const dx = lastClientX - startX;
+          const dy = lastClientY - startY;
+          let nextX = rectBaseX + dx;
+          let nextY = rectBaseY + dy;
+
+          if (toggleSnap.checked) {
+            nextX = snapValue(nextX);
+            nextY = snapValue(nextY);
+          }
+
+          const b = boardBounds();
+          nextX = clamp(nextX, 0, Math.max(0, b.w - rect.w * GRID_SIZE));
+          nextY = clamp(nextY, 0, Math.max(0, b.h - rect.h * GRID_SIZE));
+
+          rect.x = nextX;
+          rect.y = nextY;
+
+          const actualDx = rect.x - rectBaseX;
+          const actualDy = rect.y - rectBaseY;
+
+          pieceBase.forEach((pb) => {
+            const p = findPieceById(pb.id);
+            if (!p) return;
+            const meta = shapeMeta(p.shape);
+            const point = normalizePoint(
+              pb.x + actualDx,
+              pb.y + actualDy,
+              p.width || GRID_SIZE,
+              p.height || GRID_SIZE,
+              meta.snapX || GRID_SIZE,
+              meta.snapY || GRID_SIZE
+            );
+            p.x = point.x;
+            p.y = point.y;
+            if (pb.el) {
+              pb.el.style.left = `${p.x}px`;
+              pb.el.style.top = `${p.y}px`;
+            }
+          });
+          el.style.left = `${rect.x}px`;
+          el.style.top = `${rect.y}px`;
+          setTrashHot(lastClientX, lastClientY);
+        });
+      });
+
+      const finish = (evt) => {
+        if (!el.hasPointerCapture(evt.pointerId)) return;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        el.releasePointerCapture(evt.pointerId);
+        if (isInTrash(evt.clientX, evt.clientY)) {
+          state.rects = state.rects.filter((r) => r.id !== rectId);
+          state.pieces = state.pieces.filter((p) => p.rectId !== rectId);
+          if (state.activeRectId === rectId) {
+            state.activeRectId = state.rects.length ? state.rects[state.rects.length - 1].id : null;
+          }
+        }
+        clearTrashHot();
+        updateBorderButtonText();
+        renderAll();
+      };
+
+      el.addEventListener('pointerup', finish);
+      el.addEventListener('pointercancel', finish);
+
+      el.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        setActiveRect(rectId);
+      });
+    }
+
+    function bindRectHandleDrag(el, rectId) {
+      let startX = 0;
+      let startY = 0;
+      let rectBaseX = 0;
+      let rectBaseY = 0;
+      let pieceBase = [];
+      let rafId = 0;
+      let lastClientX = 0;
+      let lastClientY = 0;
+
+      el.addEventListener('pointerdown', (evt) => {
+        evt.preventDefault();
+        evt.stopPropagation();
+        saveSnapshot();
+        state.activeRectId = rectId;
+        updateBorderButtonText();
+        bringRectToTop(rectId);
+
+        const rect = findRectById(rectId);
+        if (!rect) return;
+        rectBaseX = rect.x;
+        rectBaseY = rect.y;
+
+        pieceBase = state.pieces
+          .filter((p) => p.rectId === rectId)
+          .map((p) => ({
+            id: p.id,
+            x: p.x,
+            y: p.y,
+            el: board.querySelector(`.piece[data-id="${p.id}"]`)
+          }));
+
+        startX = evt.clientX;
+        startY = evt.clientY;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+        el.setPointerCapture(evt.pointerId);
+      });
+
+      el.addEventListener('pointermove', (evt) => {
+        if (!el.hasPointerCapture(evt.pointerId)) return;
+        lastClientX = evt.clientX;
+        lastClientY = evt.clientY;
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          const rect = findRectById(rectId);
+          if (!rect) return;
+
+          const dx = lastClientX - startX;
+          const dy = lastClientY - startY;
+          let nextX = rectBaseX + dx;
+          let nextY = rectBaseY + dy;
+
+          if (toggleSnap.checked) {
+            nextX = snapValue(nextX);
+            nextY = snapValue(nextY);
+          }
+
+          const b = boardBounds();
+          nextX = clamp(nextX, 0, Math.max(0, b.w - rect.w * GRID_SIZE));
+          nextY = clamp(nextY, 0, Math.max(0, b.h - rect.h * GRID_SIZE));
+
+          rect.x = nextX;
+          rect.y = nextY;
+
+          const actualDx = rect.x - rectBaseX;
+          const actualDy = rect.y - rectBaseY;
+
+          pieceBase.forEach((pb) => {
+            const p = findPieceById(pb.id);
+            if (!p) return;
+            const meta = shapeMeta(p.shape);
+            const point = normalizePoint(
+              pb.x + actualDx,
+              pb.y + actualDy,
+              p.width || GRID_SIZE,
+              p.height || GRID_SIZE,
+              meta.snapX || GRID_SIZE,
+              meta.snapY || GRID_SIZE
+            );
+            p.x = point.x;
+            p.y = point.y;
+            if (pb.el) {
+              pb.el.style.left = `${p.x}px`;
+              pb.el.style.top = `${p.y}px`;
+            }
+          });
+
+          const rectEl = board.querySelector(`.big-rect[data-id="${rectId}"]`);
+          if (rectEl) {
+            rectEl.style.left = `${rect.x}px`;
+            rectEl.style.top = `${rect.y}px`;
+          }
+          const handlePos = calcHandlePos(rect);
+          el.style.left = `${handlePos.x}px`;
+          el.style.top = `${handlePos.y}px`;
+          setTrashHot(lastClientX, lastClientY);
+        });
+      });
+
+      const finish = (evt) => {
+        if (!el.hasPointerCapture(evt.pointerId)) return;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        el.releasePointerCapture(evt.pointerId);
+        if (isInTrash(evt.clientX, evt.clientY)) {
+          state.rects = state.rects.filter((r) => r.id !== rectId);
+          state.pieces = state.pieces.filter((p) => p.rectId !== rectId);
+          if (state.activeRectId === rectId) {
+            state.activeRectId = state.rects.length ? state.rects[state.rects.length - 1].id : null;
+          }
+        }
+        clearTrashHot();
+        updateBorderButtonText();
+        renderAll();
+      };
+
+      el.addEventListener('pointerup', finish);
+      el.addEventListener('pointercancel', finish);
+
+      el.addEventListener('click', (evt) => {
+        evt.stopPropagation();
+        setActiveRect(rectId);
+      });
+    }
+
+    function createPaletteGhost(shape, x, y) {
+      const ghost = document.createElement('div');
+      ghost.className = `drag-ghost ${shape}`;
+      const meta = shapeMeta(shape);
+      ghost.style.width = `${meta.width}px`;
+      ghost.style.height = `${meta.height}px`;
+      ghost.style.left = `${x}px`;
+      ghost.style.top = `${y}px`;
+      document.body.appendChild(ghost);
+      return ghost;
+    }
+
+    function boardPointFromClient(clientX, clientY, shape) {
+      const rect = board.getBoundingClientRect();
+      const meta = shapeMeta(shape);
+      return {
+        x: clientX - rect.left - meta.width / 2,
+        y: clientY - rect.top - meta.height / 2
+      };
+    }
+
+    function clientInBoard(clientX, clientY) {
+      const rect = board.getBoundingClientRect();
+      return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+    }
+
+    function bindPaletteDrag(btn) {
+      const shape = btn.dataset.shape;
+      let startX = 0;
+      let startY = 0;
+      let moved = false;
+      let ghost = null;
+      let dragging = false;
+      let activePointerId = null;
+      let ignoreTapUntil = 0;
+
+      const cleanupGhost = () => {
+        if (ghost) {
+          ghost.remove();
+          ghost = null;
+        }
+        clearTrashHot();
+      };
+
+      btn.addEventListener('pointerdown', (evt) => {
+        evt.preventDefault();
+        startX = evt.clientX;
+        startY = evt.clientY;
+        moved = false;
+        dragging = true;
+        activePointerId = evt.pointerId;
+        if (typeof btn.setPointerCapture === 'function') {
+          try { btn.setPointerCapture(evt.pointerId); } catch (_) {}
+        }
+      });
+
+      btn.addEventListener('pointermove', (evt) => {
+        if (!dragging || evt.pointerId !== activePointerId) return;
+        const dx = evt.clientX - startX;
+        const dy = evt.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 8) {
+          moved = true;
+          ghost = createPaletteGhost(shape, evt.clientX, evt.clientY);
+        }
+        if (moved && ghost) {
+          ghost.style.left = `${evt.clientX}px`;
+          ghost.style.top = `${evt.clientY}px`;
+        }
+        setTrashHot(evt.clientX, evt.clientY);
+      });
+
+      const finish = (evt) => {
+        if (!dragging || evt.pointerId !== activePointerId) return;
+        dragging = false;
+        activePointerId = null;
+        if (typeof btn.hasPointerCapture === 'function' && btn.hasPointerCapture(evt.pointerId)) {
+          try { btn.releasePointerCapture(evt.pointerId); } catch (_) {}
+        }
+
+        if (moved) {
+          if (clientInBoard(evt.clientX, evt.clientY)) {
+            const point = boardPointFromClient(evt.clientX, evt.clientY, shape);
+            const meta = shapeMeta(shape);
+            const targetRect = rectFromPoint(point.x + meta.width / 2, point.y + meta.height / 2);
+            if (!meta.requiresRect || targetRect) {
+              saveSnapshot();
+              addPiece(shape, point.x, point.y, targetRect ? targetRect.id : null);
+              if (targetRect) {
+                state.activeRectId = targetRect.id;
+                updateBorderButtonText();
+              }
+            }
+          }
+        } else {
+          addPieceByClick(shape);
+        }
+
+        cleanupGhost();
+        ignoreTapUntil = Date.now() + 400;
+      };
+
+      btn.addEventListener('pointerup', finish);
+      btn.addEventListener('pointercancel', finish);
+      btn.addEventListener('lostpointercapture', () => {
+        dragging = false;
+        activePointerId = null;
+        cleanupGhost();
+      });
+
+      const tapFallback = (evt) => {
+        if (Date.now() < ignoreTapUntil) return;
+        if (evt.cancelable) evt.preventDefault();
+        addPieceByClick(shape);
+      };
+      btn.addEventListener('click', tapFallback);
+      btn.addEventListener('touchend', tapFallback, { passive: false });
+    }
+
+    document.querySelectorAll('.shape-btn').forEach((btn) => {
+      bindPaletteDrag(btn);
+    });
+
+    document.querySelectorAll('.rect-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        createBigRect(Number(btn.dataset.w), Number(btn.dataset.h));
+      });
+    });
+
+    clearAllPiecesBtn.addEventListener('click', clearAllPieces);
+    clearSelectedPiecesBtn.addEventListener('click', clearSelectedPieces);
+    toggleSelectedBorderBtn.addEventListener('click', toggleSelectedBorder);
+    undoBtn.addEventListener('click', undo);
+    nextLevelBtn.addEventListener('click', openLevelModal);
+    nextLevelBtn.addEventListener('pointerup', (evt) => {
+      evt.preventDefault();
+      openLevelModal();
+    });
+    nextLevelBtn.addEventListener('touchend', (evt) => {
+      if (evt.cancelable) evt.preventDefault();
+      openLevelModal();
+    }, { passive: false });
+    cancelLevelBtn.addEventListener('click', closeLevelModal);
+    cancelLevelBtn.addEventListener('touchend', (evt) => {
+      if (evt.cancelable) evt.preventDefault();
+      closeLevelModal();
+    }, { passive: false });
+    levelModal.addEventListener('click', (evt) => {
+      if (evt.target === levelModal) {
+        closeLevelModal();
+      }
+    });
+
+    board.addEventListener('click', () => {
+      state.activeRectId = null;
+      updateBorderButtonText();
+      renderAll();
+    });
+
+    window.addEventListener('resize', () => {
+      renderAll();
+    });
+    state.levelStores = [createEmptyLevelStore(), createEmptyLevelStore()];
+    state.levelStores[0].rects = [
+      { id: 'r1', w: 9, h: 4, x: GRID_SIZE, y: GRID_SIZE, borderHidden: false },
+      { id: 'r2', w: 6, h: 6, x: GRID_SIZE * 12, y: GRID_SIZE, borderHidden: false }
+    ];
+    state.levelStores[0].nextRectId = 3;
+    state.levelStores[0].activeRectId = 'r2';
+    state.levelStores[1].rects = [
+      { id: 'r1', w: 9, h: 4, x: GRID_SIZE, y: GRID_SIZE, borderHidden: false }
+    ];
+    state.levelStores[1].nextRectId = 2;
+    state.levelStores[1].activeRectId = 'r1';
+    loadStoreToCurrent(0);
+    updateLevelTitle();
+    renderAll();
+  </script>
+</body>
+</html>
